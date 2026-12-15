@@ -107,7 +107,7 @@ public sealed class SceneController
         _markers = new SunMoonSceneLayer(vm.SunMoon);
         _events = new EventsSceneLayer(viewport, vm, store, zones, () => _areas?.Request(), window.Dispatcher);
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
-        _labels = new EventLabelsOverlayLayer(_events, overlay);
+        _labels = new EventLabelsOverlayLayer(_events, overlay) { OverTemperature = vm.Temperature.IsOn };
 
         _window.Loaded += OnLoaded;
         _window.Closed += OnClosed;
@@ -286,6 +286,7 @@ public sealed class SceneController
 
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) _labels.OverTemperature = _vm.Temperature.IsOn;   // made with the controller
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {

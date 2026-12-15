@@ -288,13 +288,21 @@ public class TemperatureControllerTests
 
         private TemperatureMap? Read(DateTime hour)
         {
+            var map = Stored.GetValueOrDefault(hour);   // what the store has now, even if the answer is held back
+            _held.TryGetValue(hour, out var gate);
             Reads.Enqueue((hour, Environment.CurrentManagedThreadId));
-            if (_held.TryGetValue(hour, out var gate)) gate.Task.Wait(TimeSpan.FromSeconds(10));
-            return Stored.GetValueOrDefault(hour);
+            gate?.Task.Wait(TimeSpan.FromSeconds(10));
+            return map;
         }
 
-        /// <summary>Makes reading this hour wait until the returned source is completed.</summary>
+        /// <summary>Makes reads of this hour that start from now on wait until the returned source is completed.</summary>
         public TaskCompletionSource Hold(int hour) => _held[Hour(hour)] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Reads of this hour that start from now on do not wait (the ones already held still do).</summary>
+        public void StopHolding(int hour) => _held.TryRemove(Hour(hour), out _);
+
+        /// <summary>The feed saves a map and says so.</summary>
+        public void Arrives(int hour) { Stored[Hour(hour)] = TemperatureTestMaps.Map(hour); Controller.OnMapReady(Hour(hour)); }
 
         public void LiveAt(DateTime utc) { Clock.UtcNow = utc; Vm.Tick(); }
 
@@ -304,12 +312,10 @@ public class TemperatureControllerTests
 
         public Task Shows(int hour) => StaAsync.WaitUntil(() => Temperature.Map?.ValidUtc == Hour(hour));
         public Task Says(string message) => StaAsync.WaitUntil(() => Temperature.Message == message);
-        /// <summary>Every read asked for so far has been taken in.</summary>
-        public async Task Settled(int reads)
-        {
-            await StaAsync.WaitUntil(() => Reads.Count >= reads);
-            await Task.Delay(50);
-        }
+        /// <summary>This many reads (of any hour) have looked in the store.</summary>
+        public Task Started(int reads) => StaAsync.WaitUntil(() => Reads.Count >= reads);
+        /// <summary>Every read has ended and its result has been taken in, except those still held.</summary>
+        public Task Settled(int held = 0) => StaAsync.WaitUntil(() => Controller.PendingReads == held);
     }
 
     private const string Loading = "Loading temperatures…", Paused = "Paused: daily download limit reached";
@@ -340,19 +346,23 @@ public class TemperatureControllerTests
     {
         var rig = new Rig();
         rig.Vm.Layers.ShowTemperature = true;
-        await rig.Settled(1);
+        await rig.Settled();
         Assert.Equal(Loading, rig.Temperature.Message);
         Assert.Equal("", rig.Temperature.Detail);
         Assert.True(rig.Temperature.IsLoading);
 
-        rig.Stored[Hour(18)] = TemperatureTestMaps.Map(18);
-        rig.Controller.OnMapReady(Hour(18));   // another hour: not the one wanted
-        rig.Stored[Hour(19)] = TemperatureTestMaps.Map(19);
-        rig.Controller.OnMapReady(Hour(19));
-        await rig.Shows(19);
+        // Another hour is better than none, under its own name, and the wanted one is still on its way.
+        rig.Arrives(18);
+        await rig.Settled();
+        Assert.Equal("Air 2 m above ground, 15 Dec 18:00 UTC", rig.Temperature.Detail);
+        Assert.Equal(Loading, rig.Temperature.Message);
+        Assert.True(rig.Temperature.IsLoading);
+
+        rig.Arrives(19);
+        await rig.Settled();
+        Assert.Equal("Air 2 m above ground, 15 Dec 19:00 UTC", rig.Temperature.Detail);
         Assert.Null(rig.Temperature.Message);
         Assert.False(rig.Temperature.IsLoading);
-        Assert.DoesNotContain(rig.Reads, r => r.Hour == Hour(18));
     });
 
     [Fact]
@@ -463,7 +473,7 @@ public class TemperatureControllerTests
     {
         var rig = new Rig();
         rig.Vm.Layers.ShowTemperature = true;
-        await rig.Settled(1);
+        await rig.Settled();
         Assert.Equal(Loading, rig.Temperature.Message);
         rig.LimitReached = true;
         rig.LiveAt(Hour(19).AddMinutes(11));
@@ -471,28 +481,253 @@ public class TemperatureControllerTests
     });
 
     [Fact]
-    public void AMapReadTooLateIsDropped() => StaAsync.Run(async () =>
+    public void ALateMapNeverReplacesTheHourWantedNorComesBackAfterSwitchingOff() => StaAsync.Run(async () =>
     {
         var rig = new Rig(19, 20);
         var held = rig.Hold(19);
         rig.Vm.Layers.ShowTemperature = true;
-        await rig.Settled(1);
+        await rig.Started(1);
         rig.LiveAt(Hour(20));
         await rig.Shows(20);
         held.SetResult();
-        await rig.Settled(2);
+        await rig.Settled();
+        Assert.Equal(Hour(20), rig.Temperature.Map!.ValidUtc);
+        Assert.Null(rig.Temperature.Message);
+
+        rig.Arrives(21);   // fetched ahead: the hour wanted is on the globe, so nothing is nearer
+        await rig.Settled();
         Assert.Equal(Hour(20), rig.Temperature.Map!.ValidUtc);
 
-        // And a map that comes after the layer was switched off stays off.
-        var again = rig.Hold(20);
-        rig.Vm.Layers.ShowTemperature = false;
-        rig.Vm.Layers.ShowTemperature = true;
-        await rig.Settled(3);
+        rig.Stored[Hour(22)] = TemperatureTestMaps.Map(22);
+        var again = rig.Hold(22);
+        rig.LiveAt(Hour(22));
+        await rig.Settled(held: 1);
         rig.Vm.Layers.ShowTemperature = false;
         again.SetResult();
-        await rig.Settled(3);
+        rig.Arrives(22);
+        await rig.Settled();
         Assert.Null(rig.Temperature.Map);
         Assert.Null(rig.Temperature.Message);
+        Assert.False(rig.Temperature.IsLoading);
+    });
+
+    [Fact]
+    public void AReplayThatOutrunsItsDownloadsKeepsMovingForward() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(0);
+        rig.Vm.Timeline.ReplayAt(Hour(0));
+        rig.Vm.Timeline.Speed = 3600;
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Shows(0);
+        rig.Vm.Tick();
+        rig.Vm.Timeline.TogglePlayCommand.Execute(null);
+
+        // One hour a second, and a feed that takes 3 seconds for the hour shown when it starts.
+        var seen = new List<int> { 0 };
+        int fetching = -1;
+        for (int second = 1; second <= 18; second++)
+        {
+            if (second % 3 == 1) fetching = rig.Controller.FeedDisplayTime().Hour + 1;
+            rig.Clock.UtcNow = rig.Clock.UtcNow.AddSeconds(1);
+            rig.Vm.Tick();
+            Assert.Equal(Hour(second), rig.Vm.DisplayTimeUtc);
+            if (second % 3 == 0) rig.Arrives(fetching);   // two hours behind the clock by now
+            await rig.Settled();
+            var map = rig.Temperature.Map;
+            Assert.NotNull(map);
+            Assert.Equal($"Air 2 m above ground, 15 Dec {map.ValidUtc:HH:mm} UTC", rig.Temperature.Detail);
+            Assert.True(map.ValidUtc < rig.Vm.DisplayTimeUtc);
+            Assert.Equal(Loading, rig.Temperature.Message);
+            Assert.True(rig.Temperature.IsLoading);
+            seen.Add(map.ValidUtc.Hour);
+        }
+        Assert.Equal([0, 0, 0, 1, 1, 1, 4, 4, 4, 7, 7, 7, 10, 10, 10, 13, 13, 13, 16], seen);
+
+        rig.Vm.Timeline.TogglePlayCommand.Execute(null);   // paused: the hour wanted catches up
+        rig.Arrives(18);
+        await rig.Settled();
+        Assert.Equal("Air 2 m above ground, 15 Dec 18:00 UTC", rig.Temperature.Detail);
+        Assert.Null(rig.Temperature.Message);
+    });
+
+    [Fact]
+    public void AfterAJumpAFarAwayMapDoesNotFlashUp() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(2, 19, 20);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Shows(19);
+        var (old, now) = (rig.Hold(2), rig.Hold(20));
+        rig.Vm.Timeline.ReplayAt(Hour(2));
+        await rig.Settled(held: 1);
+        rig.Clock.UtcNow = Hour(20);
+        rig.Vm.Timeline.GoLiveCommand.Execute(null);
+        await rig.Settled(held: 2);
+        old.SetResult();   // read only now, and 18 hours off: 19:00 is nearer to 20:00
+        await rig.Settled(held: 1);
+        Assert.Equal(Hour(19), rig.Temperature.Map!.ValidUtc);
+        rig.Arrives(3);
+        await rig.Settled(held: 1);
+        Assert.Equal(Hour(19), rig.Temperature.Map!.ValidUtc);
+        now.SetResult();
+        await rig.Shows(20);
+    });
+
+    [Fact]
+    public void ALateMapDoesNotComeBackAfterTheHourHasFailed() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(17);
+        rig.LiveAt(Hour(17));
+        var held = rig.Hold(17);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Started(1);
+        rig.LiveAt(Hour(19));
+        await rig.Settled(held: 1);
+        rig.Feed(FeedState.Retrying);
+        Assert.Equal("No temperature map for 19:00 UTC", rig.Temperature.Message);
+        held.SetResult();
+        rig.Arrives(18);
+        await rig.Settled();
+        Assert.Null(rig.Temperature.Map);
+        Assert.Equal("No temperature map for 19:00 UTC", rig.Temperature.Message);
+    });
+
+    [Fact]
+    public void ALateMapDoesNotComeBackAfterTheDailyLimit() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(17);
+        rig.LiveAt(Hour(17));
+        var held = rig.Hold(17);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Started(1);
+        rig.LimitReached = true;
+        rig.LiveAt(Hour(19));
+        await rig.Settled(held: 1);
+        Assert.Equal(Paused, rig.Temperature.Message);
+        held.SetResult();
+        rig.Arrives(18);
+        await rig.Settled();
+        Assert.Null(rig.Temperature.Map);
+        Assert.Equal(Paused, rig.Temperature.Message);
+
+        // Nor while the next hour is being looked for, and the card does not go back to "Loading" for it.
+        var next = rig.Hold(20);
+        rig.LiveAt(Hour(20));
+        rig.Arrives(18);
+        await rig.Settled(held: 1);
+        Assert.Null(rig.Temperature.Map);
+        Assert.Equal(Paused, rig.Temperature.Message);
+        next.SetResult();
+        await rig.Settled();
+        Assert.Equal(Paused, rig.Temperature.Message);
+
+        // The download that reached the limit can be the very hour wanted: that one is shown.
+        rig.Arrives(20);
+        await rig.Settled();
+        Assert.Equal(Hour(20), rig.Temperature.Map!.ValidUtc);
+        Assert.Null(rig.Temperature.Message);
+    });
+
+    [Fact]
+    public void BackAtTheHourOnTheGlobeNothingIsLoading() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(19);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Shows(19);
+        rig.LiveAt(Hour(20));
+        await rig.Says(Loading);
+        rig.Stored.Clear();   // the file cannot be read any more
+        int reads = rig.Reads.Count, runs = rig.FeedRuns;
+        rig.Vm.Timeline.ReplayAt(Hour(19));
+        Assert.Null(rig.Temperature.Message);
+        Assert.False(rig.Temperature.IsLoading);
+        await rig.Settled();
+        Assert.Equal(Hour(19), rig.Temperature.Map!.ValidUtc);
+        Assert.Null(rig.Temperature.Message);
+        Assert.Equal(reads, rig.Reads.Count);
+        Assert.Equal(runs + 1, rig.FeedRuns);   // the hours ahead may still be wanted
+    });
+
+    [Fact]
+    public void AnIdleRunIsFollowedByAnother() => StaAsync.Run(async () =>
+    {
+        // Switched off and on while the feed ran: it ended as "layer off" and ignored the request to run.
+        var rig = new Rig();
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Settled();
+        int runs = rig.FeedRuns;
+        rig.Feed(FeedState.Idle);
+        Assert.Equal(runs + 1, rig.FeedRuns);
+        Assert.Equal(Loading, rig.Temperature.Message);
+        rig.Vm.Layers.ShowTemperature = false;
+        rig.Feed(FeedState.Idle);
+        Assert.Equal(runs + 1, rig.FeedRuns);
+    });
+
+    [Fact]
+    public void AnOkRunWithoutThisHourIsFollowedByAnotherOrReadAgain() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig();
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Settled();
+        int runs = rig.FeedRuns, reads = rig.Reads.Count;
+
+        // It worked on the hour before: sent back, once.
+        rig.Feed(FeedState.Ok, askedFor: Hour(18));
+        Assert.Equal((runs + 1, reads), (rig.FeedRuns, rig.Reads.Count));
+
+        // It found this hour saved, though the first read did not: read again.
+        rig.Stored[Hour(19)] = TemperatureTestMaps.Map(19);
+        rig.Feed(FeedState.Ok);
+        await rig.Shows(19);
+        Assert.Equal(runs + 1, rig.FeedRuns);
+        Assert.Null(rig.Temperature.Message);
+    });
+
+    [Fact]
+    public void AnEmptyReadThatEndsAfterASuccessfulOneChangesNothing() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig();
+        var held = rig.Hold(19);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Started(1);   // it found nothing, but has not said so yet
+        rig.StopHolding(19);
+        rig.Arrives(19);
+        await rig.Shows(19);
+        held.SetResult();
+        await rig.Settled();
+        Assert.Equal(Hour(19), rig.Temperature.Map!.ValidUtc);
+        Assert.Null(rig.Temperature.Message);
+        Assert.False(rig.Temperature.IsLoading);
+    });
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void AFailureBeforeTheReadEndsWaitsForIt(bool saved) => StaAsync.Run(async () =>
+    {
+        var rig = saved ? new Rig(19) : new Rig();
+        var held = rig.Hold(19);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Started(1);
+        rig.Feed(FeedState.Retrying);
+        Assert.Equal(Loading, rig.Temperature.Message);   // it may be saved after all
+        held.SetResult();
+        await rig.Settled();
+        Assert.Equal(saved, rig.Temperature.Map is not null);
+        Assert.Equal(saved ? null : "No temperature map for 19:00 UTC", rig.Temperature.Message);
+    });
+
+    [Fact]
+    public void NothingIsWantedInTheClimateView() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(19);
+        rig.Vm.Layers.ShowTemperature = true;
+        await rig.Shows(19);
+        rig.Temperature.View = TemperatureView.Climate;
+        Assert.False(rig.Controller.Wanted);
+        Assert.Null(rig.Temperature.Map);
+        Assert.Null(rig.Temperature.Message);
+        rig.Temperature.View = TemperatureView.Now;
+        Assert.True(rig.Controller.Wanted);
+        await rig.Shows(19);
     });
 
     [Fact]
@@ -514,7 +749,7 @@ public class TemperatureControllerTests
     });
 
     [Fact]
-    public void TheFeedReadsTheDisplayTimeInUtcAndThreeHoursAheadWhilePlaying() => StaAsync.Run(async () =>
+    public void TheFeedReadsTheDisplayTimeInUtcAndLooksAheadOnlyWhilePlaying() => StaAsync.Run(async () =>
     {
         var rig = new Rig();
         rig.Vm.Layers.ShowTemperature = true;
@@ -524,7 +759,11 @@ public class TemperatureControllerTests
         Assert.Equal((Hour(12).AddMinutes(5), DateTimeKind.Utc, 0), (time, time.Kind, ahead));
         Assert.Equal(Hour(12), rig.Controller.HourAskedFor);
         rig.Vm.Timeline.TogglePlayCommand.Execute(null);
-        Assert.Equal(3, rig.Controller.HoursAhead);
+        foreach (var (speed, hours) in new[] { (1.0, 3), (60.0, 3), (600.0, 3), (3600.0, 10) })   // 10 seconds of the replay, at least 3 hours
+        {
+            rig.Vm.Timeline.Speed = speed;
+            Assert.Equal(hours, rig.Controller.HoursAhead);
+        }
         rig.Vm.Timeline.TogglePlayCommand.Execute(null);
         Assert.Equal(0, rig.Controller.HoursAhead);
     });
@@ -543,10 +782,13 @@ public class TemperatureControllerTests
     {
         var vm = new MainViewModel(new TestClock(Hour(19)), new FakeSettingsStore());
         var log = new RecordingLog();
-        _ = new TemperatureController(vm, _ => throw new InvalidOperationException("broken"), () => { }, () => false, log);
+        var controller = new TemperatureController(vm, _ => throw new InvalidOperationException("broken"), () => { }, () => false, log);
         vm.Layers.ShowTemperature = true;
-        await StaAsync.WaitUntil(() => log.Errors.Count == 1);
+        await StaAsync.WaitUntil(() => controller.PendingReads == 0);
+        Assert.Single(log.Errors);
         Assert.Equal(Loading, vm.Temperature.Message);
+        controller.OnFeedStatus(new FeedStatus("Temperature", FeedState.Retrying, null, "x", 1, Hour(19)), Hour(19));
+        Assert.Equal("No temperature map for 19:00 UTC", vm.Temperature.Message);
     });
 
     [Fact]

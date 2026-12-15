@@ -9,16 +9,18 @@ namespace EarthWatch3D.App.Controllers;
 
 /// <summary>
 /// Keeps the Temperature layer on the hour nearest the display time: tells the feed which hour to fetch, reads the saved
-/// maps off the UI thread, and decides which map is shown and what the card says when there is none. The last map stays
-/// until the next is ready, and is removed only when that one cannot be had (the fetch failed, or the daily download
-/// limit is reached). Used on the UI thread, except the members the feed reads.
+/// maps off the UI thread, and decides which map is shown and what the card says when there is none. When maps come too
+/// late for a fast replay, the globe follows behind with the nearest ones. The last map is removed only when the one for
+/// the display time cannot be had (the fetch failed, or the daily download limit is reached). Used on the UI thread,
+/// except the members the feed reads.
 /// </summary>
 public sealed class TemperatureController
 {
     public const string LoadingMessage = "Loading temperatures…";
     public const string PausedMessage = "Paused: daily download limit reached";
-    /// <summary>How many hours after the one shown are fetched while a replay plays.</summary>
-    public const int HoursAheadWhilePlaying = 3;
+    /// <summary>While a replay plays, the hours it covers in this time are fetched ahead, but at least <see cref="MinHoursAhead"/>.</summary>
+    public static readonly TimeSpan LookAhead = TimeSpan.FromSeconds(10);
+    public const int MinHoursAhead = 3;
 
     private readonly MainViewModel _vm;
     private readonly TemperatureViewModel _temperature;
@@ -83,7 +85,7 @@ public sealed class TemperatureController
     /// <summary>The feed has saved the map for an hour.</summary>
     public void OnMapReady(DateTime hour)
     {
-        if (_hour == hour) _ = LoadAsync(hour);
+        if (IsBetter(hour)) _ = LoadAsync(hour);
     }
 
     /// <summary>The feed's run has ended. <paramref name="askedHour"/> is <see cref="HourAskedFor"/> as it ended.</summary>
@@ -113,18 +115,23 @@ public sealed class TemperatureController
         }
     }
 
+    /// <summary>Reads whose result has not been taken in yet (the tests wait for them).</summary>
+    internal int PendingReads { get; private set; }
+
     // ---------------------------------------------------------------- the display
 
     private void OnTimelineChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TimelineViewModel.IsPlaying)) Update();
+        if (e.PropertyName is nameof(TimelineViewModel.IsPlaying) or nameof(TimelineViewModel.Speed)) Update();
     }
 
     private void Update()
     {
         // Before the feed is told to run, so it reads the new values.
         Volatile.Write(ref _displayTicks, _vm.DisplayTimeUtc.Ticks);
-        _hoursAhead = _vm.Timeline.IsPlaying ? HoursAheadWhilePlaying : 0;
+        _hoursAhead = _vm.Timeline.IsPlaying
+            ? Math.Max(MinHoursAhead, (int)Math.Ceiling(LookAhead.TotalHours * _vm.Timeline.Speed))
+            : 0;
         _wanted = _temperature.IsOn && _temperature.View == TemperatureView.Now;
 
         DateTime? hour = _wanted ? GfsFile.NearestHour(_vm.DisplayTimeUtc) : null;
@@ -139,35 +146,64 @@ public sealed class TemperatureController
             _temperature.Message = null;
             return;
         }
+        _runFeedSoon();   // also when this hour is here already: the hours ahead may not be
+        if (_temperature.Map?.ValidUtc == wanted)
+        {
+            _temperature.IsLoading = false;
+            _temperature.Message = null;
+            return;
+        }
         _temperature.IsLoading = true;
-        if (_temperature.Map is null) _temperature.Message = LoadingMessage;   // otherwise only if it is not saved: reading it takes 10 ms
-        _runFeedSoon();
+        // With a map on the globe the card says so only once this hour proves not to be saved: reading it takes 10 ms.
+        if (_temperature.Map is null) _temperature.Message = _limitReached() ? PausedMessage : LoadingMessage;
         _ = LoadAsync(wanted);
+    }
+
+    /// <summary>
+    /// Whether the map for <paramref name="hour"/> should replace what is on the globe: it is the hour wanted, or, while that
+    /// one is still on its way, nearer to it than the map shown (or there is none). Once the card has said that the hour
+    /// wanted cannot be had, no other hour takes its place.
+    /// </summary>
+    private bool IsBetter(DateTime hour)
+    {
+        if (_hour is not { } wanted) return false;
+        var shown = _temperature.Map?.ValidUtc;
+        if (hour == wanted) return shown != wanted;
+        if (_failed || _paused || _limitReached()) return false;
+        return shown is not { } s || (hour - wanted).Duration() < (s - wanted).Duration();
     }
 
     // Never throws: nothing awaits it.
     private async Task LoadAsync(DateTime hour)
     {
+        PendingReads++;
+        try { await ReadAndShowAsync(hour); }
+        finally { PendingReads--; }
+    }
+
+    private async Task ReadAndShowAsync(DateTime hour)
+    {
         TemperatureMap? map = null;
         try { map = await Task.Run(() => _read(hour)); }
         catch (Exception ex) { _log.Error($"The temperature map for {hour:yyyy-MM-dd HH}:00 UTC could not be read", ex); }
 
-        if (_hour != hour) return;   // the time moved on, or the layer is off
+        if (!IsBetter(hour)) return;   // the time moved on, a later read was quicker, or the layer is off
         if (map is not null)
         {
-            _missing = _failed = _paused = false;
             _temperature.Map = map;
+            if (_hour != hour) return;   // behind the clock: the card names this map's hour and still says "Loading"
+            _missing = _failed = _paused = false;
             _temperature.IsLoading = false;
             _temperature.Message = null;
         }
-        else if (_temperature.Map?.ValidUtc != hour)   // a later read may have found it already
+        else if (_hour == hour)
         {
             _missing = true;
             ShowMissing(hour);
         }
     }
 
-    // The card for an hour with no saved map. Only while it is still on its way does the last map stay.
+    // The card for an hour with no saved map. Only while it is still on its way does another hour's map stay.
     private void ShowMissing(DateTime hour)
     {
         _paused = _limitReached();

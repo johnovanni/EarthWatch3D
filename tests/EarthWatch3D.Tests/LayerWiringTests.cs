@@ -334,6 +334,35 @@ public class LayerWiringTests
     });
 
     [Fact]
+    public void EventLabelsHaveAPlateOnlyWhileTemperatureIsOn() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync();
+        var host = rig.Scene.Host!;
+        host.RenderFrame();
+        var label = rig.Overlay.Children.OfType<TextBlock>().Single(t => t.Text == "M6.0");
+        var others = rig.Overlay.Children.OfType<TextBlock>().Where(t => t != label).ToList();   // the Sun's and Moon's
+        Assert.Equal(2, others.Count);
+        Assert.Null(label.Background);
+
+        rig.Vm.Temperature.IsOn = true;
+        host.RenderFrame();
+        Assert.NotNull(label.Background);
+        Assert.All(others, t => Assert.Null(t.Background));
+        rig.Vm.Temperature.IsOn = false;
+        host.RenderFrame();
+        Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(TextBlock.BackgroundProperty));
+        Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(TextBlock.PaddingProperty));
+        Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(FrameworkElement.MarginProperty));
+        host.Dispose();
+
+        // On from the start (saved on).
+        var saved = await StartAsync(r => r.Vm.Temperature.IsOn = true);
+        saved.Scene.Host!.RenderFrame();
+        Assert.NotNull(saved.Overlay.Children.OfType<TextBlock>().Single(t => t.Text == "M6.0").Background);
+        saved.Scene.Host!.Dispose();
+    });
+
+    [Fact]
     public void AlertAreasAreDrawnOverTheTemperature() => StaAsync.Run(async () =>
     {
         // A warning over 20-60°N, 20-80°E.

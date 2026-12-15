@@ -13,7 +13,12 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
 {
     /// <summary>The name of the source's status dot.</summary>
     public const string FeedName = "Temperature";
-    public const int MaxDownloadsPerRun = 12;
+    /// <summary>
+    /// Enough for the whole 7-day replay: the scheduler looks only every 5 s, so a run that ended sooner would stall a replay.
+    /// </summary>
+    public const int MaxDownloadsPerRun = 200;
+    /// <summary>A lower cap for its test: 200 maps take 40 s to decode in a debug build.</summary>
+    internal int DownloadCap { get; init; } = MaxDownloadsPerRun;
 
     private readonly FeedHttp _http;
     private readonly TemperatureStore _store;
@@ -57,7 +62,7 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
             DateTime? missing = null;
             for (var h = shown; h <= latest && h <= shown.AddHours(ahead); h = h.AddHours(1))
                 if (!_store.Has(h)) { missing = h; break; }
-            if (missing is not { } hour || downloads >= MaxDownloadsPerRun) return FeedRunResult.Ok;
+            if (missing is not { } hour || downloads >= DownloadCap) return FeedRunResult.Ok;
 
             if (!_wanted()) return FeedRunResult.Skipped;
             if (_paused()) return FeedRunResult.Paused;

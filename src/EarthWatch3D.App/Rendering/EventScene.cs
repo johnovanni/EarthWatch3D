@@ -34,7 +34,7 @@ public sealed class EventScene
     /// <summary>Rebuild the discs when the minimum on-screen size changes by more than this factor.</summary>
     private const double MinRadiusRebuildRatio = 1.2;
 
-    private static readonly Color QuakeLabelColor = Color.FromRgb(0xF0, 0xF0, 0xF0);
+    internal static readonly Color QuakeLabelColor = Color.FromRgb(0xF0, 0xF0, 0xF0);
     private static readonly Color EonetTrackColor = Color.FromRgb(0xA0, 0xA0, 0xA0);
     private static readonly Dictionary<(int Category, bool South), Material> GlyphMaterials = [];
     private static readonly Dictionary<int, Material> DotMaterials = [];

@@ -358,7 +358,8 @@ Checked 2026-12-15. A weather model, not thermometer readings: the app says so o
 - Posting: the hour-6 file of the runs checked appeared 3 h 33 min to 3 h 50 min after the run started, so the map for now is a
   forecast usually 4 to 10 hours ahead. The app uses the newest posted run that started at or before the hour, at most 12
   hours before it; a file not posted yet is a 404, and the run before it is tried.
-- Which hour: the whole hour nearest the time bar (half past rounds up), and the next 3 while a replay plays. The feed runs at
+- Which hour: the whole hour nearest the time bar (half past rounds up), and while a replay plays the hours it
+  covers in the next 10 seconds (10 at 3600x, at least 3). The feed runs at
   once when the layer is turned on or that hour changes, otherwise once a minute, and asks for nothing that is already saved.
 - Kept in `cache\temperature` as `gfs_yyyyMMddHH.grib2` (the record as downloaded) for 7 days and 1 hour: about 150 MB when full.
 - Nothing is downloaded while the layer is off or the daily download limit is reached. All bytes count toward the limit.

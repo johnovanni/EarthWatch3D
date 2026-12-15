@@ -189,16 +189,28 @@ public sealed class TemperatureFeedTests : IDisposable
     }
 
     [Fact]
-    public async Task AtMostTwelveDownloadsARun()
+    public async Task ARunStopsAfterTheMostDownloads()
+    {
+        Assert.Equal(200, TemperatureFeed.MaxDownloadsPerRun);   // the 169 hours of the replay fit in one run
+        Assert.Equal(TemperatureFeed.MaxDownloadsPerRun, _feed.DownloadCap);
+
+        for (var h = 7; h <= 11; h++) Serve(6, h - 6);
+        for (var h = 12; h <= 19; h++) Serve(12, h - 12);
+        var feed = new TemperatureFeed(_http, _store, _clock, () => true, () => false, () => Hour(7), () => 20, _log) { DownloadCap = 12 };
+        Assert.Equal(FeedRunResult.Ok, await feed.RunOnceAsync(CancellationToken.None));
+        Assert.Equal(12, Data.Count());
+        Assert.Equal(FeedRunResult.Ok, await feed.RunOnceAsync(CancellationToken.None));
+        Assert.Equal(13, Data.Count());
+    }
+
+    [Fact]
+    public async Task AsTheAppMakesItARunGoesPastTwelveDownloads()
     {
         for (var h = 7; h <= 11; h++) Serve(6, h - 6);
         for (var h = 12; h <= 19; h++) Serve(12, h - 12);
         _display = () => Hour(7);
         _ahead = 20;
         Assert.Equal(FeedRunResult.Ok, await _feed.RunOnceAsync(CancellationToken.None));
-        Assert.Equal(12, Data.Count());
-        Assert.Equal(12, _ready.Count);
-        Assert.Equal(FeedRunResult.Ok, await _feed.RunOnceAsync(CancellationToken.None));
-        Assert.Equal(13, Data.Count());
+        Assert.Equal(13, _ready.Count);
     }
 }
