@@ -20,6 +20,8 @@ public sealed record AppPaths(AppDataRoot Data)
     public string CloudsDir => Path.Combine(CacheDir, "clouds");
     /// <summary>Newer Natural Earth boundary sets the "Borders" feed has downloaded and validated, one folder per release tag.</summary>
     public string BoundariesDir => Path.Combine(CacheDir, "boundaries");
+    /// <summary>The hourly temperature maps (one NOAA GRIB2 record each) kept for the 7-day replay.</summary>
+    public string TemperatureDir => Path.Combine(CacheDir, "temperature");
     public string DownloadMeterFile => Data.DownloadMeterFile;
 
     public static AppPaths Default => ForUser(
@@ -40,6 +42,7 @@ public sealed record AppPaths(AppDataRoot Data)
         Directory.CreateDirectory(CloudsDir);
         // The boundary store's folder: the sets the "Borders" feed adopts, and any remembered rejection (rejected.json).
         Directory.CreateDirectory(BoundariesDir);
+        Directory.CreateDirectory(TemperatureDir);
         Directory.CreateDirectory(LogsDir);
     }
 }
