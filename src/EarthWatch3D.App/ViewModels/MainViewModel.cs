@@ -40,6 +40,7 @@ public partial class MainViewModel : ObservableObject
         SunMoon = new SunMoonViewModel { Units = _units };
         Layers = new LayersViewModel(settings);
         Display = new DisplayOptionsViewModel(settings);
+        Temperature = new TemperatureViewModel();
         Status = new StatusViewModel(dispatcher);
         Selection = new SelectionViewModel(() => DisplayTimeUtc, () => Units);
         _currentFilter = BuildFilter();
@@ -69,6 +70,7 @@ public partial class MainViewModel : ObservableObject
     public SunMoonViewModel SunMoon { get; }
     public LayersViewModel Layers { get; }
     public DisplayOptionsViewModel Display { get; }
+    public TemperatureViewModel Temperature { get; }
     public StatusViewModel Status { get; }
     public SelectionViewModel Selection { get; }
 

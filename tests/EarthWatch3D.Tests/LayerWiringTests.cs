@@ -13,6 +13,7 @@ using EarthWatch3D.Core.Feeds.Nws;
 using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Storage;
+using EarthWatch3D.Core.Temperature;
 using GlobeCore.Earth;
 using GlobeCore.Feeds;
 using GlobeCore.Geo;
@@ -68,10 +69,14 @@ public class LayerWiringTests
         return new Rig(scene, vm, viewport, overlay, boundaries);
     }
 
-    /// <summary><see cref="NewScene"/>, started on a small base image as OnLoaded does after decoding.</summary>
-    private static async Task<Rig> StartAsync()
+    /// <summary>
+    /// <see cref="NewScene"/>, started on a small base image as OnLoaded does after decoding;
+    /// <paramref name="beforeStart"/> runs first.
+    /// </summary>
+    private static async Task<Rig> StartAsync(Action<Rig>? beforeStart = null)
     {
         var rig = NewScene();
+        beforeStart?.Invoke(rig);
         var scene = rig.Scene;
         const int w = 64, h = 32;
         var baseImage = Bgra32Image.Create(w, h);
@@ -88,6 +93,7 @@ public class LayerWiringTests
         CloudsImageLayer c => c.Pass.ToString(),
         AreasImageLayer a => a.Pass.ToString(),
         LinesImageLayer li => li.Pass.ToString(),
+        TemperatureLayer t => t.Pass.ToString(),
         SceneLayer => "scene",
         OverlayLayer => "overlay",
         _ => "?",
@@ -104,6 +110,7 @@ public class LayerWiringTests
         [
             (nameof(CloudsImageLayer), "Surface", 10),
             (nameof(LinesImageLayer), "AboveNight", 10),
+            (nameof(TemperatureLayer), "Surface", 15),
             (nameof(AreasImageLayer), "Surface", 20),
             (nameof(EventsSceneLayer), "scene", 100),
             (nameof(LightningSceneLayer), "scene", 110),
@@ -111,7 +118,7 @@ public class LayerWiringTests
             (nameof(EventLabelsOverlayLayer), "overlay", 200),
             (nameof(SunMoonOverlayLayer), "overlay", 210),
         ], described);
-        Assert.Equal([nameof(EventsSceneLayer), nameof(SunMoonSceneLayer)],
+        Assert.Equal([nameof(TemperatureLayer), nameof(EventsSceneLayer), nameof(SunMoonSceneLayer)],
             host.Layers.Where(l => l is IPickable).Select(l => l.GetType().Name));
 
         // What the lines layer blends carries the same pass and order (coastlines are on by default).
@@ -205,6 +212,188 @@ public class LayerWiringTests
         await Task.Delay(400);
         Assert.Equal(0, composes);
         host.Dispose();
+    });
+
+    // ---------------------------------------------------------------- Temperature
+
+    // 10 °C everywhere, so a pixel nothing else is drawn on is this one color.
+    private static readonly ScalarGrid TenDegrees = new(4, 3, 90, -90, 0, 90, [.. Enumerable.Repeat(10f, 12)]);
+
+    private static (int B, int G, int R) Pixel(Bgra32Image image, int x, int y)
+    {
+        int p = (y * image.Width + x) * 4;
+        return (image.Pixels[p], image.Pixels[p + 1], image.Pixels[p + 2]);
+    }
+
+    private static (int B, int G, int R) Color(ColorScale scale, double value)
+    {
+        uint c = scale.Argb(value);
+        return ((byte)c, (byte)(c >> 8), (byte)(c >> 16));
+    }
+
+    private static Task Settled(LayerHost host) => StaAsync.WaitUntil(() => host.IsComposeIdle, 15_000);
+
+    [Fact]
+    public void TemperatureHidesCloudsAndNightAndDarkensLinesUntilItIsOff() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync();
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        var clouds = host.Layers.OfType<CloudsImageLayer>().Single();
+        var lines = host.Layers.OfType<LinesImageLayer>().Single();
+        var temperature = host.Layers.OfType<TemperatureLayer>().Single();
+        vm.Layers.ShowClouds = true;
+        vm.Display.NightStrength = 0.85;
+        vm.Display.ShowTerminator = true;
+        await Settled(host);
+        Assert.Equal((true, false, false), (clouds.IsVisible, lines.DarkLines, temperature.IsVisible));
+        var before = (byte[])host.ComposedImage.Pixels.Clone();
+        Assert.NotEqual((200, 200, 200), Pixel(host.ComposedImage, 0, 8));   // night, or the test proves nothing
+
+        // On, with no map yet: the plain globe, not shaded, with dark lines.
+        vm.Temperature.IsOn = true;
+        await Settled(host);
+        Assert.Equal((false, true, true), (clouds.IsVisible, lines.DarkLines, temperature.IsVisible));
+        Assert.Equal((0.0, false), (host.Illumination!.NightStrength, host.Illumination.DrawTerminator));
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 64; x++)
+                Assert.Equal(y == 16 ? Over(40, (200, 200, 200)) : (200, 200, 200), Pixel(host.ComposedImage, x, y));
+
+        // A map arrives: every pixel is its color, and the line is dark over it.
+        temperature.Show(TenDegrees, ColorScale.Now, true, (_, _) => "");
+        await Settled(host);
+        var color = Color(ColorScale.Now, 10);
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 64; x++)
+                Assert.Equal(y == 16 ? Over(40, color) : color, Pixel(host.ComposedImage, x, y));
+
+        // The user's settings are kept, and changing them now changes nothing on the globe.
+        Assert.Equal((true, 0.85, true), (vm.Layers.ShowClouds, vm.Display.NightStrength, vm.Display.ShowTerminator));
+        vm.Layers.ShowClouds = false;
+        vm.Layers.ShowClouds = true;
+        vm.Display.NightStrength = 0.4;
+        vm.Display.ShowTerminator = false;
+        await Settled(host);
+        Assert.False(clouds.IsVisible);
+        Assert.Equal((0.0, false), (host.Illumination!.NightStrength, host.Illumination.DrawTerminator));
+        Assert.Equal(color, Pixel(host.ComposedImage, 0, 8));
+
+        // Off: the settings as they are now; then as they were, which gives exactly the globe from before.
+        vm.Temperature.IsOn = false;
+        await Settled(host);
+        Assert.Equal((true, false, false), (clouds.IsVisible, lines.DarkLines, temperature.IsVisible));
+        Assert.Equal((0.4, false), (host.Illumination!.NightStrength, host.Illumination.DrawTerminator));
+        vm.Display.NightStrength = 0.85;
+        vm.Display.ShowTerminator = true;
+        await Settled(host);
+        Assert.Equal(before, host.ComposedImage.Pixels);
+        host.Dispose();
+
+        static (int, int, int) Over(int line, (int B, int G, int R) c)
+        {
+            const double a = 200 / 255.0;
+            int Mix(int under) => (int)Math.Round(line * a + under * (1 - a), MidpointRounding.AwayFromZero);
+            return (Mix(c.B), Mix(c.G), Mix(c.R));
+        }
+    });
+
+    [Fact]
+    public void TemperatureOnBeforeTheGlobeLoadsIsThereFromTheFirstCompose() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => { r.Vm.Temperature.IsOn = true; r.Vm.Layers.ShowClouds = true; });
+        var host = rig.Scene.Host!;
+        Assert.False(host.Layers.OfType<CloudsImageLayer>().Single().IsVisible);
+        Assert.True(host.Layers.OfType<LinesImageLayer>().Single().DarkLines);
+        Assert.True(host.Layers.OfType<TemperatureLayer>().Single().IsVisible);
+        Assert.Equal((0.0, false), (host.Illumination!.NightStrength, host.Illumination.DrawTerminator));
+        host.Dispose();
+    });
+
+    [Fact]
+    public void AlertAreasAreDrawnOverTheTemperature() => StaAsync.Run(async () =>
+    {
+        // A warning over 20-60°N, 20-80°E.
+        var area = new GeoPolygon([[new(20, 20), new(20, 80), new(60, 80), new(60, 20), new(20, 20)]]);
+        var rig = await StartAsync(r =>
+        {
+            r.Vm.Temperature.IsOn = true;
+            r.Scene.Store.UpsertAlerts([new WeatherAlert("a1", T0.AddHours(-1), new GeoPosition(40, 50), "Tornado Warning", null,
+                "Tornado Warning", "Extreme", T0.AddHours(-1), T0.AddHours(1), null, [area], [], "")]);
+        });
+        var host = rig.Scene.Host!;
+        host.Layers.OfType<TemperatureLayer>().Single().Show(TenDegrees, ColorScale.Now, true, (_, _) => "");
+        var areas = host.Layers.OfType<AreasImageLayer>().Single();
+        await StaAsync.WaitUntil(() => areas.AreasDisplayed && host.IsComposeIdle, 15_000);
+
+        // Row 8 is 42°N: what is on the globe is the temperature with the areas image blended over it, untouched outside.
+        var expected = new byte[64 * 4];
+        new ScalarGridImageLayer(TenDegrees, ColorScale.Now, true, 64, 32, 15).BlendRow(8, expected);
+        areas.Current!.BlendRow(8, expected);
+        Assert.Equal(expected, host.ComposedImage.Pixels.AsSpan(8 * 64 * 4, 64 * 4).ToArray());
+        Assert.NotEqual(Color(ColorScale.Now, 10), Pixel(host.ComposedImage, 40, 8));   // 48°E, inside
+        Assert.Equal(Color(ColorScale.Now, 10), Pixel(host.ComposedImage, 10, 8));
+        host.Dispose();
+    });
+
+    [Fact]
+    public void AnEventUnderTheMouseWinsAndAClickBesideItFindsNothing() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => r.Vm.Temperature.IsOn = true);
+        var host = rig.Scene.Host!;
+        host.Layers.OfType<TemperatureLayer>().Single().Show(TenDegrees, ColorScale.Now, true, (v, _) => TemperatureText.Reading(v));
+        Point quake = new(400, 300), beside = new(400, 200), sky = new(2, 2);
+
+        Assert.Equal(EventsSceneLayer.LayerId, host.Pick(quake, hover: true)?.LayerId);
+        Assert.Equal(EventsSceneLayer.LayerId, host.Pick(quake, hover: false)?.LayerId);
+        Assert.Equal("50 °F (10 °C)", host.Pick(beside, hover: true)?.Tooltip);
+        Assert.Null(host.Pick(beside, hover: false));   // so the host clears the selection, as without Temperature
+        Assert.Null(host.Pick(sky, hover: true));
+
+        rig.Vm.Temperature.IsOn = false;
+        Assert.Null(host.Pick(beside, hover: true));
+        host.Dispose();
+    });
+
+    [Fact]
+    public void PlatesKeepTheirColorsAndNewBordersAreDarkToo() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync();
+        var host = rig.Scene.Host!;
+        var lines = host.Layers.OfType<LinesImageLayer>().Single();
+        var coast = new HashSet<int>(lines.CoastAndBorders.PixelIndices);
+        rig.Vm.Layers.ShowPlates = true;
+        await StaAsync.WaitUntil(() => lines.ShowPlates && host.IsComposeIdle, 15_000);
+        var pale = OnWhite(lines.Current!);
+        rig.Vm.Temperature.IsOn = true;
+        await Settled(host);
+        var dark = OnWhite(lines.Current!);
+        int plates = 0;
+        for (int i = 0; i < 64 * 32; i++)
+        {
+            var (a, b) = (Pixel(pale, i % 64, i / 64), Pixel(dark, i % 64, i / 64));
+            if (coast.Contains(i)) continue;
+            Assert.Equal(a, b);
+            if (a != (255, 255, 255)) plates++;
+        }
+        Assert.True(plates > 100, $"{plates} plate pixels");
+
+        // Borders from a newer set, while the lines are dark (and no plates, so only coastlines and borders are drawn).
+        rig.Vm.Layers.ShowPlates = false;
+        await Settled(host);
+        var next = rig.Boundaries.Set with { Edition = "Natural Earth 9.9.9 (2030-01-01)", Tag = "v9.9.9" };
+        await Task.Run(() => rig.Boundaries.Swap(next));
+        await StaAsync.WaitUntil(() => lines.Borders == next && host.IsComposeIdle, 15_000);
+        var expected = OnWhite(new SparseOverlayLayer(LinesImageLayer.Darken(lines.CoastAndBorders), ImagePass.AboveNight, 10));
+        Assert.Equal(expected.Pixels, OnWhite(lines.Current!).Pixels);
+        Assert.True(lines.CoastAndBorders.Count > 64, "the real coastlines");
+        host.Dispose();
+
+        static Bgra32Image OnWhite(IImageLayer layer)
+        {
+            var image = Bgra32Image.Create(64, 32);
+            Array.Fill(image.Pixels, (byte)255);
+            for (int y = 0; y < 32; y++) layer.BlendRow(y, image.Pixels.AsSpan(y * 64 * 4, 64 * 4));
+            return image;
+        }
     });
 
     [Fact]

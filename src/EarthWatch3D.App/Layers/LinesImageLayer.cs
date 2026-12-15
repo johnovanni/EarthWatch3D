@@ -14,21 +14,27 @@ namespace EarthWatch3D.App.Layers;
 /// again off the UI thread when a newer boundary set is adopted, <see cref="ShowBordersAsync"/>) and/or the PB2002 plate
 /// boundaries, plates on top. The plates are read and rasterized on the STA worker the first time they are shown, then
 /// kept. A failed load is logged once and not retried on every compose, only after the user switches plates off and on
-/// again. (Moved from SceneController: GetLinesLayerAsync, BuildPlatesAsync, OnPlatesFailed.)
+/// again. While <see cref="DarkLines"/> is set, the coastlines and borders are drawn dark. (Moved from SceneController:
+/// GetLinesLayerAsync, BuildPlatesAsync, OnPlatesFailed.)
 /// </summary>
 public sealed class LinesImageLayer : ImageLayer
 {
     public const string LayerId = "lines";
     public const int Order = 10;
 
+    // The coastlines' and borders' gray level and alpha, as usually drawn and as drawn dark.
+    private const byte CoastLevel = 255, CoastAlpha = 153, BorderLevel = 211, BorderAlpha = 102, DarkLevel = 40, DarkAlpha = 200;
+
     private SparseOverlay _lines;                        // coastlines and borders (replaced when the borders are redrawn)
     private readonly LazyLayer<SparseOverlay> _plates;   // plate boundaries, rasterized the first time they are shown
     private readonly StaWorker _sta;
     private readonly IAppLog _log;
     private readonly Func<bool> _isClosed;
+    private (SparseOverlay Of, SparseOverlay Lines)? _dark;   // _lines recolored, made the first time they are drawn dark
+    private SparseOverlay? _drawnLines;                  // the coastlines and borders (usual or dark) the three below are made from
     private SparseOverlay? _linesAndPlates;              // the two merged, plates on top
     private IImageLayer? _linesLayer, _platesLayer, _mergedLayer, _current;
-    private bool _showCoastlines, _showPlates;
+    private bool _showCoastlines, _showPlates, _darkLines;
     private BoundarySet? _wantedBorders;                  // the newest set asked for (a rebuild for an older one is dropped)
 
     /// <param name="coastAndBorders">The coastlines and borders at the globe image's size (<see cref="RasterizeCoastAndBorders"/>).</param>
@@ -79,6 +85,21 @@ public sealed class LinesImageLayer : ImageLayer
         }
     }
 
+    /// <summary>
+    /// The coastlines and borders are drawn dark, for a globe in light colors (Temperature); plates keep their colors.
+    /// Changing it asks for a (throttled) recompose.
+    /// </summary>
+    public bool DarkLines
+    {
+        get => _darkLines;
+        set
+        {
+            if (_darkLines == value) return;
+            _darkLines = value;
+            Invalidate();
+        }
+    }
+
     /// <summary>What the last compose chose to blend (null for neither coastlines nor plates); set at the start of each compose.</summary>
     public override IImageLayer? Current => _current;
 
@@ -114,9 +135,7 @@ public sealed class LinesImageLayer : ImageLayer
             return false;
         }
         if (_isClosed() || !ReferenceEquals(set, _wantedBorders)) return false;
-        _lines = lines;
-        _linesLayer = _mergedLayer = null;   // rebuilt from the new lines at the next compose
-        _linesAndPlates = null;
+        _lines = lines;   // what is drawn is rebuilt from them at the next compose
         Borders = set;
         if (_showCoastlines) InvalidateNow();   // built in the background: compose now (while hidden, no compose is needed)
         return true;
@@ -127,18 +146,49 @@ public sealed class LinesImageLayer : ImageLayer
                                                          IEnumerable<IReadOnlyList<GeoPosition>> borders, int w, int h) =>
         // Only the line pixels are kept: the dense layer would cost 4·w·h bytes.
         SparseOverlay.FromImage(LineRasterizer.Rasterize(
-            [(borders, Color.FromArgb(102, 211, 211, 211)), (coast, Color.FromArgb(153, 255, 255, 255))], w, h, 1.0));
+            [(borders, Color.FromArgb(BorderAlpha, BorderLevel, BorderLevel, BorderLevel)),
+             (coast, Color.FromArgb(CoastAlpha, CoastLevel, CoastLevel, CoastLevel))], w, h, 1.0));
+
+    /// <summary>
+    /// The same line pixels in dark gray: where a line covers a pixel fully its alpha is <see cref="DarkAlpha"/>, and where
+    /// it covers part of one (the smoothed edges) that part of it. Any thread.
+    /// </summary>
+    internal static SparseOverlay Darken(SparseOverlay lines)
+    {
+        var dark = Bgra32Image.Create(lines.Width, lines.Height);
+        for (int n = 0; n < lines.Count; n++)
+        {
+            // Each pixel's gray level tells a coastline from a border, and so the alpha it has when fully covered.
+            int full = lines.Bgra[n * 4] > (CoastLevel + BorderLevel) / 2 ? CoastAlpha : BorderAlpha;
+            int p = lines.PixelIndices[n] * 4;
+            dark.Pixels[p] = dark.Pixels[p + 1] = dark.Pixels[p + 2] = DarkLevel;
+            dark.Pixels[p + 3] = (byte)Math.Min(DarkAlpha, lines.Bgra[n * 4 + 3] * DarkAlpha / full);
+        }
+        return SparseOverlay.FromImage(dark);
+    }
 
     // The toggles are read here, before the plates are built, as the compose loop read them before the split.
     protected override async Task PrepareForComposeAsync()
     {
-        bool coastlines = _showCoastlines, plates = _showPlates;
+        bool coastlines = _showCoastlines, plates = _showPlates, dark = _darkLines;
         var plateLines = plates ? await _plates.GetAsync(OnPlatesFailed) : null;
+        var lines = _lines;
+        if (dark && coastlines)
+        {
+            if (_dark?.Of != lines) _dark = (lines, await Task.Run(() => Darken(lines)));   // needs a full-size image for a moment
+            lines = _dark.Value.Lines;
+        }
+        if (_drawnLines != lines)
+        {
+            _drawnLines = lines;
+            _linesLayer = _mergedLayer = null;
+            _linesAndPlates = null;
+        }
         if (plateLines is not null)
             _current = !coastlines
                 ? _platesLayer ??= new SparseOverlayLayer(plateLines, Pass, Order)
-                : _mergedLayer ??= new SparseOverlayLayer(_linesAndPlates ??= SparseOverlay.Merge(_lines, plateLines), Pass, Order);
-        else _current = coastlines ? _linesLayer ??= new SparseOverlayLayer(_lines, Pass, Order) : null;
+                : _mergedLayer ??= new SparseOverlayLayer(_linesAndPlates ??= SparseOverlay.Merge(lines, plateLines), Pass, Order);
+        else _current = coastlines ? _linesLayer ??= new SparseOverlayLayer(lines, Pass, Order) : null;
     }
 
     private void OnPlatesFailed(Exception ex)

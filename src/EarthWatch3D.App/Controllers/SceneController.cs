@@ -27,7 +27,7 @@ namespace EarthWatch3D.App.Controllers;
 /// <summary>
 /// Owns the 3D scene. Once the globe image is loaded it builds GlobeCore's <see cref="LayerHost"/> (the globe image,
 /// recomposed every minute so the day/night line moves; hover and click picking) with EarthWatch3D's layers: clouds,
-/// areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
+/// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
 /// arrows on the overlay. It wires the view model to the host and the layers, and keeps the camera rules, input and
 /// animation, and the window and power events.
 /// </summary>
@@ -64,6 +64,7 @@ public sealed class SceneController
     private LayerHost? _host;
     private LinesImageLayer? _lines;
     private CloudsImageLayer? _clouds;
+    private TemperatureLayer? _temperature;
     private AreasImageLayer? _areas;
     private CloudImage? _cloudImage;   // the newest daily image received, kept until the clouds layer exists
     private bool _closed, _adjustingCamera;
@@ -118,6 +119,7 @@ public sealed class SceneController
         _vm.SunMoon.FaceRequested += OnFaceRequested;
         _vm.Layers.PropertyChanged += OnDisplaySettingChanged;
         _vm.Display.PropertyChanged += OnDisplaySettingChanged;
+        _vm.Temperature.PropertyChanged += OnDisplaySettingChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;   // static event: unsubscribed in OnClosed
     }
 
@@ -193,16 +195,20 @@ public sealed class SceneController
         // Areas layer below and the first frame see them (the Areas layer does not exist yet, so it is not asked here).
         _events.EvaluateIfDue();
         var layers = _vm.Layers;
-        _clouds = new CloudsImageLayer(baseImage, layers, _sta, _log, () => _closed) { IsVisible = layers.ShowClouds };
+        _clouds = new CloudsImageLayer(baseImage, layers, _sta, _log, () => _closed) { IsVisible = CloudsShown };
+        _temperature = new TemperatureLayer(baseImage.Width, baseImage.Height) { IsVisible = _vm.Temperature.IsOn };
         _areas = new AreasImageLayer(baseImage.Width, baseImage.Height, () => _events.Visible, () => _vm.CurrentFilter,
                                      Zones, _sta, _log, () => _closed, _window.Dispatcher);
-        _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed);
+        _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed)
+        {
+            DarkLines = _vm.Temperature.IsOn,
+        };
         var host = _host = new LayerHost(_viewport, _overlayCanvas, EarthBody.Instance, baseImage, _log);
         // The hover tip keeps the host's default style: the cards' dark tooltip (GlobeCore.Wpf CardStyles.xaml).
         host.HoverBlockers.Add(_card);
         foreach (var b in HoverBlockers) host.HoverBlockers.Add(b);
         // Scene layers are added in draw order (WPF draws 3D children in order): globe, events, lightning, markers.
-        foreach (var layer in new GlobeLayer[] { _clouds, _areas, _lines, _events, _lightning, _markers, _labels, _arrows })
+        foreach (var layer in new GlobeLayer[] { _clouds, _temperature, _areas, _lines, _events, _lightning, _markers, _labels, _arrows })
             host.Add(layer);
         host.FirstComposeDisplayed += OnFirstComposeDisplayed;
         host.WhenFirstComposeDisplayed.ContinueWith(t => _firstCompose.TrySetException(t.Exception!.InnerExceptions),
@@ -211,8 +217,10 @@ public sealed class SceneController
         host.Selected += OnSelected;
         host.SelectionCleared += OnSelectionCleared;
         // The light for each compose's time: the sub-solar point and the night settings, read as that compose starts.
-        var display = _vm.Display;
-        host.IlluminationAt = utc => new IlluminationState(SubPoints.SubSolarPoint(utc), display.NightStrength, display.ShowTerminator);
+        // Temperature's colors must match their legend day and night, so while it is on nothing is shaded.
+        var (display, temperature) = (_vm.Display, _vm.Temperature);
+        host.IlluminationAt = utc => new IlluminationState(SubPoints.SubSolarPoint(utc),
+            temperature.IsOn ? 0 : display.NightStrength, !temperature.IsOn && display.ShowTerminator);
         host.DisplayTimeUtc = _vm.DisplayTimeUtc;
         var first = host.RecomposeNowAsync();
         _areas.Request();   // composes again once the Areas layer exists
@@ -262,14 +270,24 @@ public sealed class SceneController
     // The host composes once the time has moved on by a minute (throttled; on restore if minimized).
     private void OnDisplayTimeChanged(object? sender, EventArgs e) => _host?.DisplayTimeUtc = _vm.DisplayTimeUtc;
 
+    // White clouds would look like a temperature.
+    private bool CloudsShown => _vm.Layers.ShowClouds && !_vm.Temperature.IsOn;
+
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_host is null || _lines is null || _clouds is null) return;   // the layers read the settings when they are made
+        if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
             case nameof(LayersViewModel.ShowCoastlines): _lines.ShowCoastlines = _vm.Layers.ShowCoastlines; break;
             case nameof(LayersViewModel.ShowPlates): _lines.ShowPlates = _vm.Layers.ShowPlates; break;
-            case nameof(LayersViewModel.ShowClouds): _clouds.IsVisible = _vm.Layers.ShowClouds; break;
+            case nameof(LayersViewModel.ShowClouds): _clouds.IsVisible = CloudsShown; break;
+            case nameof(TemperatureViewModel.IsOn):
+                _temperature.IsVisible = _vm.Temperature.IsOn;
+                _lines.DarkLines = _vm.Temperature.IsOn;
+                _clouds.IsVisible = CloudsShown;
+                // The first of these may have started a compose that misses the others: follow it at once, not 250 ms later.
+                _ = _host.RecomposeNowAsync();
+                break;
             case nameof(DisplayOptionsViewModel.NightStrength) or nameof(DisplayOptionsViewModel.ShowTerminator):
                 _host.RequestRecompose();   // throttled: the night-shade slider changes it many times a second
                 break;
@@ -434,6 +452,7 @@ public sealed class SceneController
         _vm.SunMoon.FaceRequested -= OnFaceRequested;
         _vm.Layers.PropertyChanged -= OnDisplaySettingChanged;
         _vm.Display.PropertyChanged -= OnDisplaySettingChanged;
+        _vm.Temperature.PropertyChanged -= OnDisplaySettingChanged;
         if (_watchedBoundaries is { } boundaries) boundaries.Changed -= OnBoundariesChanged;
         _arrows.Close(); _markers.Close(); _events.Close(); _lightning.Close(); _areas?.Close();
         // Before the rasterizer: a cancelled build is then seen as "closed", not logged as an error. A disposed host

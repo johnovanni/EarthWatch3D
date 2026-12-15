@@ -244,3 +244,25 @@ Release build, live (1,861 quakes, 1,581 alerts), one run, the same command as a
 | Working set after the bench | 1,087 MB (1,021 MB private, 451 MB managed) |
 
 Above the 30 fps target, and in line with the 25,000-flash figure (38.6 fps).
+
+## Temperature plan, Task 5: a grid over the whole globe
+
+Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `TemperatureLayerPerfTests` composes
+the 4096×2048 image nine times after a warm-up and takes the median, with the temperature layer and without it (the
+light as the app sets it while Temperature is on: no night shading, no day/night line). Target: under 150 ms each.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~TemperatureLayerPerf" --logger "console;verbosity=detailed"
+```
+
+| Grid | Without the layer | First version (every pixel looked up from its latitude and longitude) | Shipped |
+|---|---|---|---|
+| Now: a real 1440×721 map, smooth | 3 to 7 ms | 129, 140 ms | **55 to 105 ms** (6 runs) |
+| Climate: 180×90 squares, about 5% without data | 4 to 10 ms | 111, 109 ms | **27 to 47 ms** (6 runs) |
+
+The first version met the target, but with little to spare: a small variant of it took 178 ms in one run on the same
+map. So each image column's place on the grid is now worked out once (`ScalarGrid.LocateLongitude`), each row's once per
+row, and a color is kept while the value stays the same. The pixels are the same as before; a test compares them with
+the plain lookup. The same build's runs differ by up to 2× (a laptop, and probably other work on it at the time). The
+slowest single compose of the shipped version was 175 ms, the first of its nine. If it is ever too slow, the color
+lookup (`ColorScale.Argb`, about 78 ms when measured alone in the first version) is the next thing to speed up.
