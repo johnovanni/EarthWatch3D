@@ -1,3 +1,4 @@
+using System.Globalization;
 using GlobeCore.Feeds;
 using GlobeCore.Logging;
 using GlobeCore.Time;
@@ -28,6 +29,7 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
     private readonly Func<int> _hoursAhead;
     private readonly IAppLog _log;
     private volatile string? _note;
+    private DateTime? _prunedUtc;   // used only by a run, and runs never overlap
 
     public TemperatureFeed(FeedHttp http, TemperatureStore store, IClock clock, Func<bool> wanted, Func<bool> paused,
         Func<DateTime> displayTime, Func<int> hoursAhead, IAppLog log)
@@ -38,6 +40,8 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
 
     public string Name => FeedName;
     public TimeSpan Interval => TimeSpan.FromMinutes(1);
+    /// <summary>How often old maps are looked for, also while the layer is off.</summary>
+    private static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
     public string? StatusNote => _note;
 
     /// <summary>Raised on the feed's thread, once per stored map, after it can be read back with <see cref="TemperatureStore.TryGet"/>. The argument is the map's hour.</summary>
@@ -45,9 +49,9 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
 
     public async Task<FeedRunResult> RunOnceAsync(CancellationToken ct)
     {
+        PruneIfDue();   // first: maps saved before the layer was switched off must not stay for good
         if (!_wanted()) return FeedRunResult.Skipped;
         if (_paused()) return FeedRunResult.Paused;
-        _store.Prune();
 
         for (var downloads = 0; ; downloads++)
         {
@@ -80,8 +84,17 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
         }
     }
 
+    private void PruneIfDue()
+    {
+        var now = _clock.UtcNow;
+        if (_prunedUtc is { } last && now >= last && now - last < PruneInterval) return;
+        _prunedUtc = now;
+        _store.Prune();
+    }
+
     private async Task FetchAsync(DateTime hour, DateTime now, CancellationToken ct)
     {
+        _store.EnsureFolder();   // before downloading what could not be kept
         foreach (var file in GfsFile.Candidates(hour, now))
         {
             string index;
@@ -91,7 +104,9 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
             var (from, to) = GfsFile.FindTemperature(index);
             var message = await _http.GetRangeAsync(file.Data, from, to, ct).ConfigureAwait(false);
             _store.Put(hour, message);
-            _note = $"Map for {hour:HH:mm} UTC from the {file.RunUtc:HH:mm} UTC run";
+            // Not always the map on the globe (it may be for an hour ahead), so the note says what it is.
+            _note = string.Create(CultureInfo.InvariantCulture,
+                $"Last downloaded: {hour:d MMM HH:mm} UTC, from the {file.RunUtc:HH:mm} UTC run");
             MapReady?.Invoke(this, hour);
             return;
         }

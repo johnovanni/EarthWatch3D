@@ -60,7 +60,9 @@ public sealed class TemperatureStoreTests : IDisposable
         Assert.Single(_log.Warnings);
         Assert.False(s.Has(GfsSamples.SampleHour));
         Assert.Null(s.TryGet(GfsSamples.SampleHour));
-        Assert.ThrowsAny<IOException>(s.Prune);
+        s.Prune();   // nothing to delete
+        Assert.ThrowsAny<IOException>(s.EnsureFolder);
+        Assert.ThrowsAny<IOException>(() => s.Put(GfsSamples.SampleHour, GfsSamples.Sample()));
     }
 
     [Fact]
@@ -117,6 +119,18 @@ public sealed class TemperatureStoreTests : IDisposable
         Assert.True(File.Exists(FileFor("2026121519")));
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
         Assert.True(File.Exists(Path.Combine(_dir, "notes.txt")));
+    }
+
+    [Fact]
+    public void AFolderDeletedWhileTheAppRunsIsMadeAgain()
+    {
+        var s = Store();
+        Directory.Delete(_dir, true);
+        s.Prune();
+        Assert.Null(s.TryGet(GfsSamples.SampleHour));
+        s.Put(GfsSamples.SampleHour, GfsSamples.Sample());
+        Assert.True(File.Exists(FileFor("2026121519")));
+        Assert.Empty(_log.Warnings);
     }
 
     [Fact]

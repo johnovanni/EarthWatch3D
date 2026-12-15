@@ -354,7 +354,7 @@ Checked 2026-12-15. A weather model, not thermometer readings: the app says so o
   12 or 18 UTC) and `FFF` the hours after it. The same name with `.idx` is a text index (about 40 KB) with each record's
   first byte: `number:offset:d=YYYYMMDDHH:TMP:2 m above ground:7 hour fcst:`.
 - The app reads the index, then only the `TMP:2 m above ground` record with a `Range` request: about 0.88 MB an hour, about
-  21 MB a day while the layer is on and live. A server that answers with the whole file is refused.
+  22 MB a day with the indexes while the layer is on and live (a whole uncached week of replay: about 150 MB). A server that answers with the whole file is refused.
 - Posting: the hour-6 file of the runs checked appeared 3 h 33 min to 3 h 50 min after the run started, so the map for now is a
   forecast usually 4 to 10 hours ahead. The app uses the newest posted run that started at or before the hour, at most 12
   hours before it; a file not posted yet is a 404, and the run before it is tried.
@@ -362,9 +362,10 @@ Checked 2026-12-15. A weather model, not thermometer readings: the app says so o
   covers in the next 10 seconds (10 at 3600x, at least 3). The feed runs at
   once when the layer is turned on or that hour changes, otherwise once a minute, and asks for nothing that is already saved.
 - Kept in `cache\temperature` as `gfs_yyyyMMddHH.grib2` (the record as downloaded) for 7 days and 1 hour: about 150 MB when full.
+  Older ones are deleted once an hour, also while the layer is off.
 - Nothing is downloaded while the layer is off or the daily download limit is reached. All bytes count toward the limit.
 - Format: GRIB2, 1440 x 721 points from 90°N 0°E running east then south, in kelvin, data template 5.3. Anything else is
-  refused as a changed format.
+  refused as a changed format, and a map with any value outside -110 to +75 °C as damaged.
 - Sample: `tests/Samples/gfs_t2m.grib2`, the record valid 2026-12-15 19:00 UTC (12 UTC run, hour 7). Offline runs have this hour
   only.
 

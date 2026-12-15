@@ -60,7 +60,7 @@ public sealed class TemperatureFeedTests : IDisposable
         Assert.Equal(FeedRunResult.Ok, await _feed.RunOnceAsync(CancellationToken.None));
         Assert.True(_store.Has(H15));
         Assert.Equal([H15], _ready);
-        Assert.Equal("Map for 15:00 UTC from the 12:00 UTC run", _feed.StatusNote);
+        Assert.Equal("Last downloaded: 15 Dec 15:00 UTC, from the 12:00 UTC run", _feed.StatusNote);
         Assert.Equal("Temperature", _feed.Name);
         Assert.Equal(TimeSpan.FromMinutes(1), _feed.Interval);
         // The index, then only the record.
@@ -72,6 +72,39 @@ public sealed class TemperatureFeedTests : IDisposable
     {
         _wanted = false;
         Assert.Equal(FeedRunResult.Skipped, await _feed.RunOnceAsync(CancellationToken.None));
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task OldMapsAreDeletedAlsoWhileOffOrPausedButLookedForOnlyOnceAnHour(bool off)
+    {
+        _wanted = !off;
+        _paused = () => !off;
+        string Old(string hour) { var f = Path.Combine(_dir, "store", $"gfs_{hour}.grib2"); File.WriteAllBytes(f, [0]); return f; }
+        var (first, kept) = (Old("2026120810"), Old("2026121510"));
+        await _feed.RunOnceAsync(CancellationToken.None);
+        Assert.False(File.Exists(first));
+        Assert.True(File.Exists(kept));
+
+        var second = Old("2026120811");
+        _clock.UtcNow = _clock.UtcNow.AddMinutes(59);
+        await _feed.RunOnceAsync(CancellationToken.None);
+        Assert.True(File.Exists(second));
+        _clock.UtcNow = _clock.UtcNow.AddMinutes(1);
+        await _feed.RunOnceAsync(CancellationToken.None);
+        Assert.False(File.Exists(second));
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task WithNowhereToKeepAMapNothingIsDownloaded()
+    {
+        Serve(12, 3);
+        var file = Path.Combine(_dir, "file");
+        File.WriteAllText(file, "");
+        var feed = new TemperatureFeed(_http, new TemperatureStore(Path.Combine(file, "store"), _clock, _log), _clock,
+            () => true, () => false, () => H15, () => 0, _log);
+        await Assert.ThrowsAnyAsync<IOException>(() => feed.RunOnceAsync(CancellationToken.None));
         Assert.Empty(_handler.Requests);
     }
 
@@ -123,7 +156,7 @@ public sealed class TemperatureFeedTests : IDisposable
         Assert.Equal(FeedRunResult.Ok, await _feed.RunOnceAsync(CancellationToken.None));
         Assert.True(_store.Has(H15));
         Assert.Equal(DataUrl(12, 3) + ".idx", _handler.Requests[0]);
-        Assert.Equal("Map for 15:00 UTC from the 06:00 UTC run", _feed.StatusNote);
+        Assert.Equal("Last downloaded: 15 Dec 15:00 UTC, from the 06:00 UTC run", _feed.StatusNote);
     }
 
     [Fact]

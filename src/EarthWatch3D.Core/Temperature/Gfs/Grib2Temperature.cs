@@ -11,13 +11,17 @@ public sealed record TemperatureMap(DateTime ValidUtc, DateTime RunUtc, ScalarGr
 /// <summary>
 /// Reads one GRIB2 message of GFS "TMP:2 m above ground" (0.25° global grid, data template 5.3: complex packing
 /// with spatial differencing) in plain C#. Only that exact layout is accepted; anything else, and any message that
-/// is damaged or cut short, is a <see cref="FormatException"/> and nothing else. Octet numbers below are 1-based
-/// within their section, as in the WMO tables. Checked against ECMWF eccodes to 1e-13 °C.
+/// is damaged or cut short, is a <see cref="FormatException"/> and nothing else. So is a map with a temperature no place
+/// on Earth has: damage inside the packed values cannot be seen in any other way. Octet numbers below are 1-based within
+/// their section, as in the WMO tables. Checked against ECMWF eccodes: the same to 1e-13 °C before a value is stored as a
+/// float, which rounds it by up to 0.000004 °C.
 /// </summary>
 public static class Grib2Temperature
 {
     private const int Width = 1440, Height = 721, Points = Width * Height;
     private const int MaxForecastHours = 10000;
+    /// <summary>Generous limits in °C: the records measured are -89.2 and 56.7.</summary>
+    private const double Coldest = -110, Warmest = 75;
 
     /// <exception cref="FormatException">The bytes are not exactly one GFS 2 m temperature message.</exception>
     public static TemperatureMap Read(byte[] message)
@@ -207,7 +211,7 @@ public static class Grib2Temperature
         for (var i = 0; i < Points; i++)
         {
             var celsius = (reference + x[i] * scale) / divide - 273.15;
-            if (!double.IsFinite(celsius)) throw Bad("A temperature is not a number.");
+            if (!(celsius >= Coldest && celsius <= Warmest)) throw Bad("A temperature is outside -110 to +75 °C.");   // NaN too
             values[i] = (float)celsius;
         }
         return values;

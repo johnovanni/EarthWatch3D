@@ -174,6 +174,43 @@ public class Grib2TemperatureTests(ITestOutputHelper output)
         AssertRefusedByAGuard(g, "last group claims 4 billion points");
     }
 
+    /// <summary>The sample with every value raised by <paramref name="degrees"/> (the reference value of section 5, octets 12-15).</summary>
+    private static byte[] Warmer(double degrees)
+    {
+        var g = Message();
+        var at = SectionStart(g, 5) + 11;
+        var decimalScale = g[SectionStart(g, 5) + 18];
+        var reference = System.Buffers.Binary.BinaryPrimitives.ReadSingleBigEndian(g.AsSpan(at, 4));
+        System.Buffers.Binary.BinaryPrimitives.WriteSingleBigEndian(g.AsSpan(at, 4), (float)(reference + degrees * Math.Pow(10, decimalScale)));
+        return g;
+    }
+
+    [Theory]
+    [InlineData(34)]    // the sample's warmest, 41.7, becomes 75.7
+    [InlineData(-59)]   // and its coldest, -52.0, becomes -111.0
+    [InlineData(1e9)]
+    public void RefusesAMapWithATemperatureNoPlaceOnEarthHas(double degrees) =>
+        AssertRefusedByAGuard(Warmer(degrees), $"{degrees} degrees warmer", "outside");
+
+    [Theory, InlineData(33), InlineData(-57)]
+    public void AcceptsAnythingInsideTheGenerousRange(double degrees)
+    {
+        var grid = Grib2Temperature.Read(Warmer(degrees)).Grid;
+        double max = Enumerable.Range(0, 721).Max(r => Enumerable.Range(0, 1440).Max(c => grid.Nearest(90 - r * 0.25, c * 0.25)));
+        Assert.Equal(41.7 + degrees, max, 0.1);
+    }
+
+    [Fact]
+    public void RefusesAValueTooLargeForAFloat()
+    {
+        // 3e38 times 10^30 is a finite double, but infinity as the float that is kept.
+        var g = Message();
+        var s5 = SectionStart(g, 5);
+        System.Buffers.Binary.BinaryPrimitives.WriteSingleBigEndian(g.AsSpan(s5 + 11, 4), 3e38f);
+        (g[s5 + 17], g[s5 + 18]) = (0x80, 30);   // decimal scale -30
+        AssertRefusedByAGuard(g, "infinite as a float", "outside");
+    }
+
     [Fact]
     public void RefusesTablesLargerThanTheDataSection()
     {
@@ -226,7 +263,8 @@ public class Grib2TemperatureTests(ITestOutputHelper output)
     public void DamagedDescriptionsGiveAMapOrACheckedRefusalOnly()
     {
         // Flip octets of the section 5 description and the start of section 7. Each result is a map or a
-        // refusal by a check (no inner exception, so never the catch-all), and each takes well under a second.
+        // refusal by a check (no inner exception, so never the catch-all). All 390 together take about 15 s in a debug
+        // build; the 60 s limit is there for a loop that runs away, not to time a single one.
         var good = Message();
         var s5 = SectionStart(good, 5);
         var s7 = SectionStart(good, 7);

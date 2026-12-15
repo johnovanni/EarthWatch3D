@@ -26,12 +26,15 @@ public sealed class TemperatureStore
     {
         _dir = dir; _clock = clock; _log = log;
         // Without the folder the app still starts: nothing is found here, and the feed reports why it can keep nothing.
-        try { Directory.CreateDirectory(dir); }
+        try { EnsureFolder(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             log.Warn($"Could not create the temperature folder {dir}: {e.Message}", e);
         }
     }
+
+    /// <summary>Makes the folder if it is missing (it can be deleted while the app runs). Throws if it cannot be made.</summary>
+    public void EnsureFolder() => Directory.CreateDirectory(_dir);
 
     // Test seams: run at exactly the points where another thread can interleave.
     internal Action<DateTime>? BetweenReadAndDecode, BeforeRename;
@@ -113,6 +116,7 @@ public sealed class TemperatureStore
             throw new FormatException($"The record is valid for {map.ValidUtc:yyyy-MM-dd HH}:00 UTC, not {hourUtc:yyyy-MM-dd HH}:00 UTC.");
         var path = PathFor(hourUtc);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        EnsureFolder();
         File.WriteAllBytes(temp, message);
         BeforeRename?.Invoke(hourUtc);
         try
@@ -131,13 +135,20 @@ public sealed class TemperatureStore
         }
     }
 
-    /// <summary>Deletes maps for hours more than 7 days and 1 hour old, and temporary files over an hour old (a crash left them).</summary>
+    /// <summary>Deletes maps for hours more than 7 days and 1 hour old, and temporary files over an hour old (a crash left them). A folder that cannot be read is logged, not thrown.</summary>
     public void Prune()
     {
         var cutoff = _clock.UtcNow - KeepFor;
         lock (_gate)
         {
-            foreach (var path in Directory.EnumerateFiles(_dir, "gfs_*"))
+            string[] files = [];
+            try { files = Directory.GetFiles(_dir, "gfs_*"); }
+            catch (DirectoryNotFoundException) { }   // nothing is kept
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _log.Warn($"Could not look for old temperature maps: {e.Message}", e);
+            }
+            foreach (var path in files)
             {
                 var name = Path.GetFileName(path);
                 // A temporary file is a Put's work in progress unless it is old: only a crash leaves one that long.
