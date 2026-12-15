@@ -45,8 +45,10 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
 - **Temperature** (NOAA GFS weather model): the air temperature 2 m above ground around the world, for the hour nearest
   the time bar, live or in the replay. A card at the lower left shows the color legend in °F and °C, the hour of the map
   on the globe and the source; pointing at the globe gives the reading there. The values are a weather model's, not
-  thermometer readings. Off by default: about 21 MB a day while on, plus about 0.9 MB for each earlier hour you replay
-  (kept on disk for the 7 days). While it is on, clouds and night shading are hidden, so each color always means the same.
+  thermometer readings. Off by default: about 22 MB a day while on, plus about 0.9 MB for each earlier hour you replay
+  (about 150 MB for a whole week of replay), kept on disk for the 7 days. While it is on, clouds and night shading are
+  hidden, so each color always means the same, and flashes, quakes and storms have a dark edge, so they show on every
+  color.
 - **Data use:** the status bar shows how much has been downloaded today ("Today: 123 MB"). Settings can set a daily
   limit; when it is reached, lightning and temperature pause and the status bar says so, and the other layers carry on.
 - **Settings** (gear button): the daily limit, km or miles, and your free EUMETSAT key and secret for MTG lightning. The

@@ -1,6 +1,6 @@
 # Temperature on the globe: Now and Climate
 
-Date: 2026-12-15. Status: approved by the owner on 2026-12-15. Nothing is built yet.
+Date: 2026-12-15. Status: approved by the owner on 2026-12-15; Stage 1 built.
 
 ## 1. What and why
 
@@ -73,7 +73,7 @@ change, or colors that don't match their legend.
   `.idx` (40 KB) giving each record's position.
 - Runs start at 00, 06, 12 and 18 UTC. In the runs checked, the hour-6 file was posted 3 h 33 min to 3 h 50 min after the
   run started. So "now" is always a short forecast, usually 4 to 10 hours ahead.
-- Read the index, then download only the temperature record: about 0.88 MB an hour, about 21 MB a day while on and live.
+- Read the index, then download only the temperature record: about 0.88 MB an hour, about 22 MB a day while on and live (with the indexes).
 - For each hour, use the newest posted run that started at or before it. If the only one available is more than 12 hours
   old, show no map and say so. A map already saved for an hour is kept, even if a newer run comes out later. **(call)**
 - Keep maps on disk for the 7-day window (about 150 MB when full) and delete older ones. While playing, fetch the next few

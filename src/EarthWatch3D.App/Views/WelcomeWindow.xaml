@@ -50,7 +50,7 @@
         <TextBlock Text="The time bar replays the last 7 days of earthquakes and storm reports, and the last 24 hours of cyclones and US alerts. Lightning is live only."/>
 
         <TextBlock Style="{StaticResource Heading}" Text="Data use"/>
-        <TextBlock Text="About 80 MB an hour with lightning on, and a few MB a day without it. Settings can set a daily limit."/>
+        <TextBlock Text="About 80 MB an hour with lightning on, and a few MB a day without it. The Temperature layer, off at first, adds about 22 MB a day. Settings can set a daily limit."/>
 
         <TextBlock Style="{StaticResource Heading}" Text="Lightning in Europe and Africa"/>
         <TextBlock>

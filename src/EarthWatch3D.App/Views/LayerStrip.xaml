@@ -217,7 +217,7 @@
                         <TextBlock Style="{StaticResource LegendTitle}" Text="Temperature (NOAA GFS)"/>
                         <TextBlock Text="Air temperature 2 m above ground around the world, for the hour nearest the time bar. Point at the globe for a reading." Foreground="#C8CDD8" TextWrapping="Wrap"/>
                         <TextBlock Style="{StaticResource LegendNote}" Text="From a weather model, not thermometer readings." TextWrapping="Wrap"/>
-                        <TextBlock Style="{StaticResource LegendNote}" Text="Off by default: about 21 MB a day while on, and about 0.9 MB for each earlier hour you replay. Clouds and night shading are hidden while it is on." TextWrapping="Wrap"/>
+                        <TextBlock Style="{StaticResource LegendNote}" Text="Off by default: about 22 MB a day while on, and about 0.9 MB for each earlier hour you replay (about 150 MB for a whole week of replay). Clouds and night shading are hidden while it is on." TextWrapping="Wrap"/>
                     </StackPanel>
                 </ToggleButton.ToolTip>
             </ToggleButton>

@@ -39,6 +39,8 @@ public sealed class TemperatureController
     private bool _failed;            // fetching that hour has failed (the feed keeps trying)
     private bool _paused;            // what the card last said about a missing map: the daily limit
     private DateTime? _askedAgain;   // the hour the feed was sent back for (once), after a run for another hour
+    private bool _reading;           // one read of the store is running; never more than one
+    private DateTime? _waiting;      // the hour to read when it ends; never more than one
 
     /// <param name="read">The saved map for an hour, or null (<see cref="TemperatureStore.TryGet"/>). Called on a pool thread.</param>
     /// <param name="runFeedSoon">Makes the Temperature feed due at once.</param>
@@ -85,13 +87,19 @@ public sealed class TemperatureController
     /// <summary>The feed has saved the map for an hour.</summary>
     public void OnMapReady(DateTime hour)
     {
-        if (IsBetter(hour)) _ = LoadAsync(hour);
+        if (IsBetter(hour)) Load(hour);
     }
 
     /// <summary>The feed's run has ended. <paramref name="askedHour"/> is <see cref="HourAskedFor"/> as it ended.</summary>
     public void OnFeedStatus(FeedStatus status, DateTime askedHour)
     {
-        if (_hour is not { } hour || _temperature.Map?.ValidUtc == hour) return;   // off, or nothing is missing
+        if (_hour is not { } hour)
+        {
+            // Switched off while this run was going on: one more, which is skipped, turns the dot gray.
+            if (status.State != FeedState.Idle) _runFeedSoon();
+            return;
+        }
+        if (_temperature.Map?.ValidUtc == hour) return;   // nothing is missing
         switch (status.State)
         {
             // The scheduler ignores RunSoon while the feed runs, so a run that ended without looking at this hour is followed
@@ -105,7 +113,7 @@ public sealed class TemperatureController
                 _runFeedSoon();
                 break;
             case FeedState.Ok:
-                _ = LoadAsync(hour);   // the map is saved, yet it was not read (the file was busy, say)
+                Load(hour);   // the map is saved, yet it was not read (the file was busy, say)
                 break;
             case FeedState.Retrying or FeedState.Failing or FeedState.Paused:
                 _failed = true;   // if the limit is what stopped it, the card says that instead
@@ -115,8 +123,8 @@ public sealed class TemperatureController
         }
     }
 
-    /// <summary>Reads whose result has not been taken in yet (the tests wait for them).</summary>
-    internal int PendingReads { get; private set; }
+    /// <summary>Reads whose result has not been taken in yet, at most one running and one waiting (the tests wait for them).</summary>
+    internal int PendingReads => (_reading ? 1 : 0) + (_waiting is null ? 0 : 1);
 
     // ---------------------------------------------------------------- the display
 
@@ -129,13 +137,18 @@ public sealed class TemperatureController
     {
         // Before the feed is told to run, so it reads the new values.
         Volatile.Write(ref _displayTicks, _vm.DisplayTimeUtc.Ticks);
+        int aheadBefore = _hoursAhead;
         _hoursAhead = _vm.Timeline.IsPlaying
             ? Math.Max(MinHoursAhead, (int)Math.Ceiling(LookAhead.TotalHours * _vm.Timeline.Speed))
             : 0;
         _wanted = _temperature.IsOn && _temperature.View == TemperatureView.Now;
 
         DateTime? hour = _wanted ? GfsFile.NearestHour(_vm.DisplayTimeUtc) : null;
-        if (hour == _hour) return;
+        if (hour == _hour)
+        {
+            if (hour is not null && _hoursAhead > aheadBefore) _runFeedSoon();   // Play, or a higher speed
+            return;
+        }
         _hour = hour;
         _missing = _failed = _paused = false;
         _askedAgain = null;
@@ -144,6 +157,7 @@ public sealed class TemperatureController
             _temperature.Map = null;
             _temperature.IsLoading = false;
             _temperature.Message = null;
+            _runFeedSoon();   // the run is skipped, which turns the dot gray
             return;
         }
         _runFeedSoon();   // also when this hour is here already: the hours ahead may not be
@@ -156,7 +170,7 @@ public sealed class TemperatureController
         _temperature.IsLoading = true;
         // With a map on the globe the card says so only once this hour proves not to be saved: reading it takes 10 ms.
         if (_temperature.Map is null) _temperature.Message = _limitReached() ? PausedMessage : LoadingMessage;
-        _ = LoadAsync(wanted);
+        Load(wanted);
     }
 
     /// <summary>
@@ -173,12 +187,26 @@ public sealed class TemperatureController
         return shown is not { } s || (hour - wanted).Duration() < (s - wanted).Duration();
     }
 
-    // Never throws: nothing awaits it.
-    private async Task LoadAsync(DateTime hour)
+    /// <summary>
+    /// Reads the map for an hour, or lets it wait for the read that is running. Only the newest hour asked for waits, so a
+    /// fast drag does not decode every hour it passes; but a map that has just arrived never takes the place of the hour wanted.
+    /// </summary>
+    private void Load(DateTime hour)
     {
-        PendingReads++;
-        try { await ReadAndShowAsync(hour); }
-        finally { PendingReads--; }
+        if (!_reading) _ = ReadInTurnAsync(hour);
+        else if (hour == _hour || _waiting is null || _waiting != _hour) _waiting = hour;
+    }
+
+    // Never throws: nothing awaits it.
+    private async Task ReadInTurnAsync(DateTime first)
+    {
+        _reading = true;
+        try
+        {
+            for (DateTime? hour = first; hour is { } h; (hour, _waiting) = (_waiting, null))
+                if (IsBetter(h)) await ReadAndShowAsync(h);   // it may have become pointless while it waited
+        }
+        finally { _reading = false; }
     }
 
     private async Task ReadAndShowAsync(DateTime hour)
@@ -196,7 +224,7 @@ public sealed class TemperatureController
             _temperature.IsLoading = false;
             _temperature.Message = null;
         }
-        else if (_hour == hour)
+        else if (_hour == hour && _waiting != hour)   // if it waits, its map has arrived meanwhile: that read decides
         {
             _missing = true;
             ShowMissing(hour);
@@ -211,7 +239,7 @@ public sealed class TemperatureController
         if (!coming) _temperature.Map = null;
         _temperature.IsLoading = coming;
         _temperature.Message = _paused ? PausedMessage
-            : _failed ? string.Create(CultureInfo.InvariantCulture, $"No temperature map for {hour:HH:mm} UTC")
+            : _failed ? string.Create(CultureInfo.InvariantCulture, $"No temperature map for {hour:HH:mm} UTC. Still trying.")
             : LoadingMessage;
     }
 
