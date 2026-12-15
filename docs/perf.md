@@ -266,3 +266,27 @@ row, and a color is kept while the value stays the same. The pixels are the same
 the plain lookup. The same build's runs differ by up to 2× (a laptop, and probably other work on it at the time). The
 slowest single compose of the shipped version was 175 ms, the first of its nine. If it is ever too slow, the color
 lookup (`ColorScale.Argb`, about 78 ms when measured alone in the first version) is the next thing to speed up.
+
+## Temperature plan, Stage 1 fixes: dark edges with 25,000 flashes
+
+Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `LightningEdgePerfTests` turns a globe
+(4096×2048 image, 1100×680 pixels) with 25,000 random flashes, 25 frames of each kind drawn in turn, and compares each
+frame with the plain one beside it. Other work was running on the machine. WPF draws these pictures in software, so a whole
+frame takes far longer than in the app, where the graphics card does it; the work on the UI thread is the app's own. Limit:
+a frame at most 20% longer.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~LightningEdgePerf" --logger "console;verbosity=detailed"
+```
+
+| Flashes (two runs) | UI thread | Whole frame, median | Against plain |
+|---|---|---|---|
+| None | 0 ms | 312, 302 ms | |
+| Plain (Temperature off) | 2.2, 2.5 ms | 694, 641 ms | 1 |
+| **With a dark edge (Temperature on), shipped** | 2.6, 2.4 ms | 628, 587 ms | **0.92, 0.90** |
+| Plain, over a second set of larger dark points | 5.0, 5.3 ms | 1,061, 1,065 ms | 1.62, 1.62 |
+
+The second set was the first idea. It costs too much, and its squares lie at the same depth as the flashes, so some cover
+the flashes they should set off. The shipped edge is part of the flash's own square: a small picture of the mark instead
+of one color, so there are as many triangles as before. It is even a little faster, probably because
+Helix gives a plain point two materials (black, then its color) and this has one. The frame rate in the app with edges was not measured.

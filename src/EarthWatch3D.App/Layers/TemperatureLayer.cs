@@ -22,11 +22,16 @@ public sealed class TemperatureLayer(int width, int height) : ImageLayer(LayerId
 
     private sealed record Shown(ScalarGrid Grid, bool Smooth, Func<double, GeoPosition, string> HoverText, IImageLayer Image);
 
-    private Shown? _shown;
+    private Shown? _shown;       // what the next compose draws
+    private Shown? _displayed;   // what is on the globe now
+    private readonly List<Shown> _recent = [];   // the ones a running compose can still be drawing, and _shown
 
     public ImagePass Pass => ImagePass.Surface;
 
     public override IImageLayer? Current => _shown?.Image;
+
+    /// <summary>The image on the globe now, or null: it follows <see cref="Current"/> once that has been composed.</summary>
+    public IImageLayer? Displayed => _displayed?.Image;
 
     /// <summary>Draws <paramref name="grid"/> in place of what was drawn before, and composes at once.</summary>
     /// <param name="smooth">True for values between the grid points, false for squares; the reading follows it too.</param>
@@ -35,6 +40,7 @@ public sealed class TemperatureLayer(int width, int height) : ImageLayer(LayerId
     {
         ArgumentNullException.ThrowIfNull(hoverText);
         _shown = new Shown(grid, smooth, hoverText, new ScalarGridImageLayer(grid, scale, smooth, width, height, Order));
+        _recent.Add(_shown);
         InvalidateNow();
     }
 
@@ -46,13 +52,22 @@ public sealed class TemperatureLayer(int width, int height) : ImageLayer(LayerId
         InvalidateNow();
     }
 
+    protected override void OnComposeDisplayed(IImageLayer? used, bool composed)
+    {
+        int at = used is null ? -1 : _recent.FindLastIndex(s => ReferenceEquals(s.Image, used));
+        _displayed = composed && at >= 0 ? _recent[at] : null;
+        // Composes follow one another, so the ones before this are done with.
+        if (at >= 0) _recent.RemoveRange(0, at);
+        else _recent.RemoveAll(s => s != _shown);
+    }
+
     /// <summary>
-    /// The reading at the mouse, for a hover only: if a click found one too, clicking the empty globe would no longer
-    /// clear the selected event.
+    /// The reading at the mouse, always of the map whose colors are on the globe. For a hover only: if a click found one too,
+    /// clicking the empty globe would no longer clear the selected event.
     /// </summary>
     public PickResult? HitTest(Point screen, Projector projector, bool hover)
     {
-        if (!hover || !IsVisible || _shown is not { } shown || !projector.TryHitUnitSphere(screen, out Point3D p)) return null;
+        if (!hover || !IsVisible || _displayed is not { } shown || !projector.TryHitUnitSphere(screen, out Point3D p)) return null;
         var place = GeoPosition.FromVector(new Vector3d(p.X, p.Y, p.Z));
         double value = shown.Smooth
             ? shown.Grid.Smooth(place.LatitudeDeg, place.LongitudeDeg)

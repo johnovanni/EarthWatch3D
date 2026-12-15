@@ -29,8 +29,9 @@ namespace EarthWatch3D.App.Controllers;
 /// Owns the 3D scene. Once the globe image is loaded it builds GlobeCore's <see cref="LayerHost"/> (the globe image,
 /// recomposed every minute so the day/night line moves; hover and click picking) with EarthWatch3D's layers: clouds,
 /// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
-/// arrows on the overlay. It wires the view model to the host and the layers, and keeps the camera rules, input and
-/// animation, and the window and power events.
+/// arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors. It
+/// wires the view model to the host and the layers, and keeps the camera rules, input and animation, and the window and
+/// power events.
 /// </summary>
 public sealed class SceneController
 {
@@ -67,6 +68,7 @@ public sealed class SceneController
     private CloudsImageLayer? _clouds;
     private TemperatureLayer? _temperature;
     private AreasImageLayer? _areas;
+    private IImageLayer? _readingOf;   // the temperature image the open hover tip was last checked against
     private CloudImage? _cloudImage;   // the newest daily image received, kept until the clouds layer exists
     private bool _closed, _adjustingCamera;
 
@@ -103,11 +105,13 @@ public sealed class SceneController
         _window = window ?? throw new ArgumentNullException(nameof(window));
 
         _animator = new CameraAnimator(() => Camera);
+        Hover = new HoverState(() => Mouse.GetPosition(_viewport), () => _host is { HoverTip.IsOpen: true }, () => _host?.HoverTip.IsOpen = false);
         _arrows = new SunMoonOverlayLayer(overlay, card, vm.SunMoon);
         _markers = new SunMoonSceneLayer(vm.SunMoon);
         _events = new EventsSceneLayer(viewport, vm, store, zones, () => _areas?.Request(), window.Dispatcher);
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
-        _labels = new EventLabelsOverlayLayer(_events, overlay) { OverTemperature = vm.Temperature.IsOn };
+        _labels = new EventLabelsOverlayLayer(_events, overlay);
+        SetOverTemperature(vm.Temperature.IsOn);
 
         _window.Loaded += OnLoaded;
         _window.Closed += OnClosed;
@@ -137,6 +141,15 @@ public sealed class SceneController
     /// them before the window loads (they are handed to the host with the Sun &amp; Moon card when it is built).
     /// </summary>
     public IList<UIElement> HoverBlockers { get; } = [];
+
+    /// <summary>The Temperature card: the Sun's and Moon's edge arrows keep clear of it, as of the Sun &amp; Moon card. It must share the overlay's parent.</summary>
+    public FrameworkElement? TemperatureCard { get => _arrows.TemperatureCard; set => _arrows.TemperatureCard = value; }
+
+    /// <summary>The mouse's place in the viewport, and the host's hover tip.</summary>
+    internal sealed record HoverState(Func<Point> Pointer, Func<bool> IsOpen, Action Close);
+
+    /// <summary>Replaced by the tests, which have no mouse, and no window, without which WPF closes a tip at once.</summary>
+    internal HoverState Hover { get; set; }
 
     /// <summary>The layer host, with every layer added, once the globe image has loaded (null before).</summary>
     internal LayerHost? Host => _host;
@@ -219,6 +232,7 @@ public sealed class SceneController
         host.WhenFirstComposeDisplayed.ContinueWith(t => _firstCompose.TrySetException(t.Exception!.InnerExceptions),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         host.CameraPoseChanged += OnCameraPoseChanged;
+        host.Composed += OnComposed;
         host.Selected += OnSelected;
         host.SelectionCleared += OnSelectionCleared;
         // The light for each compose's time: the sub-solar point and the night settings, read as that compose starts.
@@ -284,9 +298,33 @@ public sealed class SceneController
         else layer.Clear();
     }
 
+    private void SetOverTemperature(bool on) =>
+        _events.OverTemperature = _lightning.OverTemperature = _labels.OverTemperature = _arrows.OverTemperature = on;
+
+    // ---------------------------------------------------------------- the reading under a resting pointer
+
+    // WPF raises no MouseMove for a mouse at rest, and the host sets the hover tip only then. So when another temperature
+    // map, or none, has come onto the globe, the open tip is worked out again: at this moment, not when the map is set,
+    // because composing takes about 0.1 s and the number must be that of the colors that are seen.
+    private void OnComposed(object? sender, EventArgs e)
+    {
+        var displayed = _temperature?.Displayed;
+        if (ReferenceEquals(displayed, _readingOf)) return;
+        _readingOf = displayed;
+        RefreshHoverTip();
+    }
+
+    private void RefreshHoverTip()
+    {
+        if (_host is not { } host || !Hover.IsOpen()) return;   // open only while the mouse is over the globe
+        string? text = host.Pick(Hover.Pointer(), hover: true)?.Tooltip;
+        if (string.IsNullOrEmpty(text)) Hover.Close();
+        else if (!Equals(host.HoverTip.Content, text)) host.HoverTip.Content = text;
+    }
+
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) _labels.OverTemperature = _vm.Temperature.IsOn;   // made with the controller
+        if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) SetOverTemperature(_vm.Temperature.IsOn);   // layers made with the controller
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
@@ -359,6 +397,8 @@ public sealed class SceneController
     private void OnCameraPoseChanged(object? sender, EventArgs e)
     {
         if (Camera is { } camera) NoteSubPoint(camera);
+        // The wheel, Home and the like turn another place under a resting pointer.
+        if (_readingOf is not null) RefreshHoverTip();
     }
 
     /// <summary>Turns the camera at once (no animation) to look straight down on <paramref name="p"/>, keeping its distance.</summary>

@@ -36,7 +36,7 @@ public class EventLabelReadabilityTests
         int before = canvas.Children.Count;
         Assert.True(new LabelOverlay(canvas).TryAdd(text, at, color));
         var label = (TextBlock)canvas.Children[before];
-        EventLabelsOverlayLayer.SetPlate(label, overTemperature);
+        LabelPlate.Set(label, overTemperature);
         return label;
     }
 
@@ -90,12 +90,12 @@ public class EventLabelReadabilityTests
         Assert.Equal(Pixels(Render(plain, 200, 40)), Pixels(Render(canvas, 200, 40)));
         double textLeft = TextLeft(label);
 
-        EventLabelsOverlayLayer.SetPlate(label, true);
+        LabelPlate.Set(label, true);
         Render(canvas, 200, 40);
         Assert.Equal(textLeft, TextLeft(label), 6);
         Assert.True(label.TranslatePoint(new Point(0, 0), canvas).X <= textLeft - 2);
 
-        EventLabelsOverlayLayer.SetPlate(label, false);
+        LabelPlate.Set(label, false);
         Assert.Equal(Pixels(Render(plain, 200, 40)), Pixels(Render(canvas, 200, 40)));
 
         double TextLeft(TextBlock t) => t.TranslatePoint(new Point(t.Padding.Left, 0), canvas).X;

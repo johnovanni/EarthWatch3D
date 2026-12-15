@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Windows;
 using System.Windows.Media;
@@ -16,7 +17,8 @@ namespace EarthWatch3D.App.Rendering;
 /// <summary>
 /// The events drawn on the globe: earthquake discs (one merged mesh per age colour) with pulsing rings for quakes under
 /// an hour old, cyclone glyphs with their past and forecast tracks, EONET storm dots with short tracks, and the labels
-/// for M5+ quakes and named storms. UI thread only.
+/// for M5+ quakes and named storms. With <see cref="OverTemperature"/> all but the labels have a dark edge
+/// (<see cref="MarkEdge"/>). UI thread only.
 /// </summary>
 public sealed class EventScene
 {
@@ -31,18 +33,28 @@ public sealed class EventScene
 
     private const int DiscSegments = 24, RingSegments = 32, EonetTrackFixes = 8;
     private const double GlyphPx = 22, DotPx = 14;
+    /// <summary>How far the dark edges reach beyond a disc, a storm symbol and a line, and the light line around a disc's edge (pixels).</summary>
+    private const double DiscEdgePx = 1.5, DiscLightPx = 1.5, GlyphEdgePx = 2, LineEdgePx = 1.25;
+    /// <summary>Puts the dark lines just behind the colored ones (a fraction of the depth range: less than the lines' height over the globe).</summary>
+    private const double LineEdgeDepth = -5e-7;
     /// <summary>Rebuild the discs when the minimum on-screen size changes by more than this factor.</summary>
     private const double MinRadiusRebuildRatio = 1.2;
 
     internal static readonly Color QuakeLabelColor = Color.FromRgb(0xF0, 0xF0, 0xF0);
     private static readonly Color EonetTrackColor = Color.FromRgb(0xA0, 0xA0, 0xA0);
-    private static readonly Dictionary<(int Category, bool South), Material> GlyphMaterials = [];
-    private static readonly Dictionary<int, Material> DotMaterials = [];
+    private static readonly ConcurrentDictionary<(int Category, bool South, bool Edge), Material> GlyphMaterials = [];
+    private static readonly ConcurrentDictionary<(int Category, bool Edge), Material> DotMaterials = [];
 
     private readonly HelixViewport3D _viewport;
     private readonly ModelVisual3D _root = new();
     private readonly GeometryModel3D[] _discModels = new GeometryModel3D[QuakeStyle.BucketCount];
     private readonly List<Earthquake>[] _discKeys = new List<Earthquake>[QuakeStyle.BucketCount];
+    // Only while over Temperature: the dark edge and the light line of each bucket's discs, and the dark lines.
+    private readonly GeometryModel3D[] _discEdges = new GeometryModel3D[QuakeStyle.BucketCount];
+    private readonly GeometryModel3D[] _discLights = new GeometryModel3D[QuakeStyle.BucketCount];
+    private readonly LinesVisual3D _trackEdges = new() { Color = MarkEdge.Dark, Thickness = 1.5 + 2 * LineEdgePx, DepthOffset = LineEdgeDepth };
+    private readonly LinesVisual3D _ringEdges = new() { Color = MarkEdge.Dark, Thickness = 1.5 + 2 * LineEdgePx, DepthOffset = LineEdgeDepth };
+    private bool _overTemperature, _edgesChanged;
     private readonly LinesVisual3D _pastTracks = new() { Color = Colors.White, Thickness = 1.5 };
     private readonly LinesVisual3D _forecastTracks = new() { Color = Colors.White, Thickness = 1.5 };
     private readonly LinesVisual3D _eonetTracks = new() { Color = EonetTrackColor, Thickness = 1 };
@@ -76,6 +88,12 @@ public sealed class EventScene
     {
         _viewport = viewport ?? throw new ArgumentNullException(nameof(viewport));
         var discs = new Model3DGroup();
+        // The edges before the discs: where the depths are too close to tell apart, what is drawn last shows.
+        for (int b = 0; b < QuakeStyle.BucketCount; b++)
+        {
+            discs.Children.Add(_discLights[b] = new GeometryModel3D { Material = SolidMaterial(MarkEdge.Light) });
+            discs.Children.Add(_discEdges[b] = new GeometryModel3D { Material = SolidMaterial(MarkEdge.Dark) });
+        }
         for (int b = 0; b < QuakeStyle.BucketCount; b++)
         {
             _discModels[b] = new GeometryModel3D { Material = SolidMaterial(QuakeStyle.BucketColor(b)) };
@@ -84,9 +102,11 @@ public sealed class EventScene
         }
         // Oldest first, so newer (and higher) discs are drawn over older ones.
         _root.Children.Add(new ModelVisual3D { Content = discs });
+        _root.Children.Add(_trackEdges);
         _root.Children.Add(_eonetTracks);
         _root.Children.Add(_pastTracks);
         _root.Children.Add(_forecastTracks);
+        _root.Children.Add(_ringEdges);
         _root.Children.Add(_rings);
         _root.Children.Add(_billboardRoot);
         if (attachToViewport) _viewport.Children.Add(_root);
@@ -94,6 +114,21 @@ public sealed class EventScene
 
     /// <summary>The visual holding everything the scene draws.</summary>
     public ModelVisual3D Root => _root;
+
+    /// <summary>
+    /// The events lie over the bright temperature colors, some of which are their own: every mark has a dark edge. Takes
+    /// effect at the next <see cref="Update"/>.
+    /// </summary>
+    public bool OverTemperature
+    {
+        get => _overTemperature;
+        set
+        {
+            if (_overTemperature == value) return;
+            _overTemperature = value;
+            _edgesChanged = true;
+        }
+    }
 
     /// <summary>True while pulsing rings are shown; <see cref="AnimateRings"/> need only be called then.</summary>
     public bool HasRings => _ringSpecs.Count > 0;
@@ -122,7 +157,7 @@ public sealed class EventScene
         bool sizeChanged = double.IsNaN(_discMinRadius)
             || minRadius > _discMinRadius * MinRadiusRebuildRatio || minRadius * MinRadiusRebuildRatio < _discMinRadius;
         bool setChanged = !ReferenceEquals(v, _visible);
-        if (!setChanged && !sizeChanged) return;
+        if (!setChanged && !sizeChanged && !_edgesChanged) return;
 
         // A new minimum changes a disc only if that disc is (or becomes) the minimum size.
         bool radiiChanged = double.IsNaN(_discMinRadius);
@@ -133,8 +168,14 @@ public sealed class EventScene
             radiiChanged = smallest < Math.Max(_discMinRadius, minRadius);
         }
         if (sizeChanged) _discMinRadius = minRadius;
-        UpdateDiscs(v, rebuildAll: radiiChanged);
+        UpdateDiscs(v, rebuildAll: radiiChanged, rebuildEdges: sizeChanged || _edgesChanged);
         UpdateRings(v, displayTimeUtc, live);
+        if (_edgesChanged)
+        {
+            _edgesChanged = false;
+            if (_visible is not null) UpdateStorms(v);   // otherwise they are drawn for the first time below
+            _ringEdges.Points = _overTemperature ? _rings.Points : new Point3DCollection();
+        }
         if (setChanged)
         {
             if (!ListEquality.Equal(v.Cyclones, _drawnCyclones) || !ListEquality.Equal(v.Eonet, _drawnEonet)) UpdateStorms(v);
@@ -145,7 +186,7 @@ public sealed class EventScene
 
     // ---------------------------------------------------------------- quakes
 
-    private void UpdateDiscs(VisibleEvents v, bool rebuildAll)
+    private void UpdateDiscs(VisibleEvents v, bool rebuildAll, bool rebuildEdges)
     {
         var byBucket = new List<VisibleQuake>[QuakeStyle.BucketCount];
         for (int b = 0; b < byBucket.Length; b++) byBucket[b] = [];
@@ -155,12 +196,49 @@ public sealed class EventScene
         {
             var quakes = byBucket[b];
             var key = _discKeys[b];
-            if (!rebuildAll && key.Count == quakes.Count && quakes.Select(q => q.Quake).SequenceEqual(key)) continue;
-            key.Clear();
-            key.AddRange(quakes.Select(q => q.Quake));
-            DiscMeshBuilds++;
-            _discModels[b].Geometry = quakes.Count == 0 ? null : DiscMesh(quakes, DiscRadius + (QuakeStyle.BucketCount - 1 - b) * BucketLift);
+            double radius = DiscRadius + (QuakeStyle.BucketCount - 1 - b) * BucketLift;
+            bool same = !rebuildAll && key.Count == quakes.Count && quakes.Select(q => q.Quake).SequenceEqual(key);
+            if (!same)
+            {
+                key.Clear();
+                key.AddRange(quakes.Select(q => q.Quake));
+                DiscMeshBuilds++;
+                _discModels[b].Geometry = quakes.Count == 0 ? null : DiscMesh(quakes, radius);
+            }
+            if (same && !rebuildEdges) continue;
+            bool edges = _overTemperature && quakes.Count > 0;
+            double pixel = _discMinRadius / QuakeStyle.MinRadiusPx;
+            // A little lower than the discs, so an edge never lies over a disc of the same age beside it.
+            _discEdges[b].Geometry = edges ? BandMesh(quakes, radius - BucketLift / 3, 0, DiscEdgePx * pixel) : null;
+            _discLights[b].Geometry = edges ? BandMesh(quakes, radius - BucketLift * 2 / 3, DiscEdgePx * pixel, (DiscEdgePx + DiscLightPx) * pixel) : null;
         }
+    }
+
+    /// <summary>A flat band around each quake's disc, from <paramref name="from"/> to <paramref name="to"/> (Earth radii) beyond its rim.</summary>
+    private MeshGeometry3D BandMesh(List<VisibleQuake> quakes, double radius, double from, double to)
+    {
+        var points = new Point3DCollection(quakes.Count * DiscSegments * 2);
+        var triangles = new Int32Collection(quakes.Count * DiscSegments * 6);
+        foreach (var q in quakes)
+        {
+            var (centre, e1, e2) = TangentFrame(q.Quake.Location, radius);
+            double r = DiscSize(q.Quake.Magnitude);
+            int first = points.Count;
+            for (int i = 0; i < DiscSegments; i++)
+            {
+                double t = 2 * Math.PI * i / DiscSegments;
+                var out1 = Math.Cos(t) * e1 + Math.Sin(t) * e2;
+                points.Add(centre + (r + from) * out1);
+                points.Add(centre + (r + to) * out1);
+                int a = first + 2 * i, b = first + 2 * ((i + 1) % DiscSegments);
+                // Counter-clockwise seen from outside, as in DiscMesh.
+                triangles.Add(a); triangles.Add(a + 1); triangles.Add(b + 1);
+                triangles.Add(a); triangles.Add(b + 1); triangles.Add(b);
+            }
+        }
+        var mesh = new MeshGeometry3D { Positions = points, TriangleIndices = triangles };
+        mesh.Freeze();
+        return mesh;
     }
 
     private double DiscSize(double magnitude) => Math.Max(QuakeStyle.RadiusEarthRadii(magnitude), _discMinRadius);
@@ -226,6 +304,7 @@ public sealed class EventScene
             _ringOffsets = [];
             _ringBuffers[0] = _ringBuffers[1] = null;
             if (_rings.Points is { Count: > 0 }) _rings.Points = new Point3DCollection();
+            if (_ringEdges.Points is { Count: > 0 }) _ringEdges.Points = new Point3DCollection();
             return;
         }
         _ringOffsets = new Vector3D[_ringSpecs.Count * RingSegments];
@@ -270,6 +349,11 @@ public sealed class EventScene
         var c = QuakeStyle.BucketColor(0);
         _rings.Color = Color.FromArgb((byte)Math.Round(255 * (1 - phase)), c.R, c.G, c.B);
         _rings.Points = pts;
+        if (_overTemperature)
+        {
+            _ringEdges.Color = Color.FromArgb(_rings.Color.A, MarkEdge.Dark.R, MarkEdge.Dark.G, MarkEdge.Dark.B);
+            _ringEdges.Points = pts;
+        }
         return true;
     }
 
@@ -299,12 +383,16 @@ public sealed class EventScene
         _pastTracks.Points = past;
         _forecastTracks.Points = forecast;
         _eonetTracks.Points = eonet;
+        // Gray is too dark for the dark ends of the temperature scales, even with a dark edge.
+        _eonetTracks.Color = _overTemperature ? MarkEdge.Light : EonetTrackColor;
+        _trackEdges.Points = _overTemperature ? new Point3DCollection(past.Concat(forecast).Concat(eonet)) : new Point3DCollection();
 
         int n = 0;
         foreach (var c in v.Cyclones)
-            SetBillboard(n++, c.Location, GlyphPx, GlyphMaterial(StormStyle.DisplayCategory(c), c.Location.LatitudeDeg < 0));
+            SetBillboard(n++, c.Location, GlyphPx + (_overTemperature ? 2 * GlyphEdgePx : 0),
+                GlyphMaterial(StormStyle.DisplayCategory(c), c.Location.LatitudeDeg < 0, _overTemperature));
         foreach (var e in v.Eonet)
-            SetBillboard(n++, e.Fix.Position, DotPx, DotMaterial(SaffirSimpson.Category(e.Fix.WindKt)));
+            SetBillboard(n++, e.Fix.Position, DotPx, DotMaterial(SaffirSimpson.Category(e.Fix.WindKt), _overTemperature));
         while (_billboards.Count > n)
         {
             _billboardRoot.Children.Remove(_billboards[^1]);
@@ -351,31 +439,27 @@ public sealed class EventScene
         if (!ReferenceEquals(bb.Material, material)) bb.Material = material;
     }
 
-    private static Material GlyphMaterial(int category, bool south)
-    {
-        if (!GlyphMaterials.TryGetValue((category, south), out var m))
-            GlyphMaterials[(category, south)] = m = ImageMaterial(StormGlyph(StormStyle.CategoryColor(category), south));
-        return m;
-    }
+    private static Material GlyphMaterial(int category, bool south, bool edge) =>
+        GlyphMaterials.GetOrAdd((category, south, edge), static k => ImageMaterial(StormGlyph(StormStyle.CategoryColor(k.Category), k.South, k.Edge)));
 
-    private static Material DotMaterial(int category)
-    {
-        if (!DotMaterials.TryGetValue(category, out var m))
+    private static Material DotMaterial(int category, bool edge) =>
+        DotMaterials.GetOrAdd((category, edge), static k =>
         {
             var g = new DrawingGroup();
             g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, DotPx, DotPx))));
-            g.Children.Add(new GeometryDrawing(new SolidColorBrush(StormStyle.CategoryColor(category)), new Pen(Brushes.White, 1),
+            if (k.Edge)   // up to the sides of the picture: 1.5 px beyond the white line
+                g.Children.Add(new GeometryDrawing(new SolidColorBrush(MarkEdge.Dark), null, new EllipseGeometry(new Point(DotPx / 2, DotPx / 2), DotPx / 2, DotPx / 2)));
+            g.Children.Add(new GeometryDrawing(new SolidColorBrush(StormStyle.CategoryColor(k.Category)), new Pen(Brushes.White, 1),
                 new EllipseGeometry(new Point(DotPx / 2, DotPx / 2), DotPx / 2 - 2, DotPx / 2 - 2)));
-            DotMaterials[category] = m = ImageMaterial(g);
-        }
-        return m;
-    }
+            return ImageMaterial(g);
+        });
 
     /// <summary>
     /// A 22 px storm symbol: a filled circle in the category colour with two curved arms. Going outward, the arms turn
     /// clockwise in the northern hemisphere (inflow spirals in anticlockwise there), and are mirrored in the southern.
+    /// With <paramref name="edge"/> all of it has a dark edge, and the picture is <see cref="GlyphEdgePx"/> larger on each side.
     /// </summary>
-    internal static DrawingGroup StormGlyph(Color color, bool south)
+    internal static DrawingGroup StormGlyph(Color color, bool south, bool edge = false)
     {
         const double c = GlyphPx / 2;
         // Screen y points down: from the top of the circle the northern arm runs right (clockwise), the southern left.
@@ -384,7 +468,14 @@ public sealed class EventScene
             : "M 11,5.5 Q 17,1.5 20.5,6 M 11,16.5 Q 5,20.5 1.5,16");
         var fill = new SolidColorBrush(color);
         var g = new DrawingGroup();
-        g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, GlyphPx, GlyphPx))));
+        g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(
+            edge ? new Rect(-GlyphEdgePx, -GlyphEdgePx, GlyphPx + 2 * GlyphEdgePx, GlyphPx + 2 * GlyphEdgePx) : new Rect(0, 0, GlyphPx, GlyphPx))));
+        if (edge)
+        {
+            var dark = new SolidColorBrush(MarkEdge.Dark);
+            g.Children.Add(new GeometryDrawing(null, new Pen(dark, 6.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, arms));
+            g.Children.Add(new GeometryDrawing(dark, null, new EllipseGeometry(new Point(c, c), 8.5, 8.5)));
+        }
         g.Children.Add(new GeometryDrawing(null, new Pen(Brushes.White, 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, arms));
         g.Children.Add(new GeometryDrawing(null, new Pen(fill, 2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, arms));
         g.Children.Add(new GeometryDrawing(fill, new Pen(Brushes.White, 1), new EllipseGeometry(new Point(c, c), 5.5, 5.5)));

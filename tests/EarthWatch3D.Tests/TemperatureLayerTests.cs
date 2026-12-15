@@ -122,6 +122,7 @@ public class TemperatureLayerTests
     {
         var layer = new TemperatureLayer(64, 32);
         layer.Show(grid, ColorScale.Now, smooth, (v, p) => { asked?.Add((v, p)); return $"reading {asked?.Count}"; });
+        layer.OnComposeDisplayed(layer.Current, composed: true);   // as the host does once it is on the globe
         return layer;
     }
 
@@ -172,8 +173,38 @@ public class TemperatureLayerTests
         Assert.Null(layer.HitTest(Middle, projector, hover: true));
         layer.IsVisible = true;
         layer.Clear();
+        layer.OnComposeDisplayed(null, composed: true);
         Assert.Null(layer.HitTest(Middle, projector, hover: true));
         Assert.Null(new TemperatureLayer(64, 32).HitTest(Middle, projector, hover: true));
+    }
+
+    [Fact]
+    public void TheReadingIsOfTheMapOnTheGlobeNotOfOneStillBeingComposed()
+    {
+        static ScalarGrid All(float celsius) => new(4, 3, 90, -90, 0, 90, [.. Enumerable.Repeat(celsius, 12)]);
+        var projector = LookingAt(0, 0);
+        var layer = new TemperatureLayer(64, 32);
+        string? Reading() => layer.HitTest(Middle, projector, hover: true)?.Tooltip;
+        layer.Show(All(10), ColorScale.Now, true, (v, _) => $"{v}");
+        Assert.Null(Reading());
+        var first = layer.Current;
+        layer.OnComposeDisplayed(first, composed: true);
+        Assert.Equal("10", Reading());
+
+        layer.Show(All(20), ColorScale.Now, true, (v, _) => $"{v}");
+        var second = layer.Current;
+        Assert.Equal("10", Reading());
+        layer.Show(All(30), ColorScale.Now, true, (v, _) => $"{v}");   // shown while the second is being composed
+        layer.OnComposeDisplayed(second, composed: true);
+        Assert.Equal("20", Reading());
+        layer.OnComposeDisplayed(layer.Current, composed: false);      // the compose failed: the plain globe is shown
+        Assert.Null(Reading());
+        layer.OnComposeDisplayed(layer.Current, composed: true);
+        Assert.Equal("30", Reading());
+        layer.Clear();
+        Assert.Equal("30", Reading());
+        layer.OnComposeDisplayed(null, composed: true);
+        Assert.Null(Reading());
     }
 
     [Fact]

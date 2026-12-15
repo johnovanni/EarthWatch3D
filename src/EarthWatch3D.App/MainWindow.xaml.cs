@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         Scene.HoverBlockers.Add(Details);
         Scene.HoverBlockers.Add(Strip);
         Scene.HoverBlockers.Add(TemperatureCard);
+        Scene.TemperatureCard = TemperatureCard;
         Card.SizeChanged += (_, _) => PlaceDetails();
         PlaceDetails();
         Strip.SizeChanged += (_, _) => PlaceTemperatureCard();

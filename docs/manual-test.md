@@ -78,14 +78,17 @@ today, use the offline samples instead (see [Offline samples](#offline-samples) 
 
 ## Status dots and the network
 
-The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET, then the lightning, clouds and
-**Borders** dots). Hover over one for its last update time or its error.
+The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET, then the lightning, clouds,
+**Temperature** and **Borders** dots). Hover over one for its last update time or its error.
 
 - [ ] **Borders:** within a minute of starting with the network on, the last dot, **Borders**, turns green. Its
       tooltip reads "Borders: updated …" and "Using Natural Earth 5.1.2 (2022-05-13); no newer release" (until
       Natural Earth publishes a newer release). It asks GitHub once a day, a few KB. If a newer release is ever
       rejected by the app's checks, the dot turns **amber** with "needs attention" and the reason, and the borders
       stay as they were. The daily download limit turns it **blue** (paused) like lightning.
+- [ ] **Temperature:** the dot is gray while the layer is off, and green within about 10 seconds of switching it on; its tooltip
+      then says for example "Last downloaded: 15 Dec 19:00 UTC, from the 12:00 UTC run". It turns gray again within about 5
+      seconds of switching the layer off, whatever color it had.
 - [ ] With the network on, the five event dots turn green within a minute of starting.
 - [ ] **Unplug the network** (or turn Wi-Fi off) and wait. Each dot turns **amber** at its next failed update and
       **red** after three failures in a row. USGS and NWS do this within about 2–4 minutes; GDACS and NHC update every
@@ -111,15 +114,21 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       black gap in the clouds between 60° N and 60° S, and the globe looks as before with it off.
 - [ ] **Temperature on/off:** the thermometer button (off by default) colors the whole globe by air temperature within about
       10 seconds, with dark coastlines and no clouds or night shading. The card at the lower left shows the legend in °F and
-      °C, "Air 2 m above ground, … UTC" and "NOAA GFS weather model, not thermometer readings". Turning it off brings back
+      °C, "Air 2 m above ground, … UTC", "NOAA GFS weather model, not thermometer readings" and "Clouds and night shading are
+      hidden". Lightning flashes, quakes and storms have a dark edge, so they show on every color. Turning it off brings back
       the globe as it was, clouds and night side included. The choice is remembered after a restart.
 - [ ] **Temperature readings:** pointing at the globe shows for example "41 °F (5 °C) · 45.0°N 93.3°W", and its color matches the
       legend. Pointing at a quake or storm still shows that event. With a details panel open, clicking empty globe closes it.
 - [ ] **Temperature in replay:** step back 1 hour: the card may say "Loading temperatures…" for some seconds, then names the new
-      hour. Play at 3600×: the maps follow, and the card always names the hour of the colors on the globe, not the clock's.
+      hour; the legend does not move. Play at 3600×: the maps follow, and the card always names the hour of the colors on the
+      globe, not the clock's. Rest the pointer on one place while it plays: the number changes with the colors.
 - [ ] **Temperature without a map:** unplug the network and step back to an hour not seen before: the old colors go and the
-      card says "No temperature map for … UTC" (the **Temperature** dot turns amber). Plugged in again, the map comes by
-      itself.
+      card says "No temperature map for … UTC. Still trying." (the **Temperature** dot turns amber). Plugged in again, the map
+      comes by itself.
+- [ ] **Temperature left on for an evening:** in the morning the card names the hour nearest now, the colors and the reading under
+      a resting pointer are that hour's, and **Today: … MB** has grown by about 1 MB an hour for it.
+- [ ] **Temperature after sleep:** let the computer sleep for a few hours with the layer on, and wake it. Within about 10
+      seconds the card names the hour nearest now.
 - [ ] **Settings, no key:** open Settings (gear). With the EUMETSAT key and secret empty, **Test** says a key is needed
       and nothing is saved. The **MTG** dot is grey ("not set up") and the lightning legend's MTG line says
       "MTG: not set up (Settings)".

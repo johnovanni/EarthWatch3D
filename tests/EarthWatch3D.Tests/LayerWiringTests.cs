@@ -6,6 +6,7 @@ using AstroCore.Earth;
 using EarthWatch3D.App.Controllers;
 using EarthWatch3D.App.Diagnostics;
 using EarthWatch3D.App.Layers;
+using EarthWatch3D.App.Rendering;
 using EarthWatch3D.App.ViewModels;
 using EarthWatch3D.Core;
 using EarthWatch3D.Core.Events;
@@ -334,7 +335,7 @@ public class LayerWiringTests
     });
 
     [Fact]
-    public void EventLabelsHaveAPlateOnlyWhileTemperatureIsOn() => StaAsync.Run(async () =>
+    public void EventSunAndMoonLabelsHaveAPlateOnlyWhileTemperatureIsOn() => StaAsync.Run(async () =>
     {
         var rig = await StartAsync();
         var host = rig.Scene.Host!;
@@ -343,13 +344,15 @@ public class LayerWiringTests
         var others = rig.Overlay.Children.OfType<TextBlock>().Where(t => t != label).ToList();   // the Sun's and Moon's
         Assert.Equal(2, others.Count);
         Assert.Null(label.Background);
+        Assert.All(others, t => Assert.Null(t.Background));
 
         rig.Vm.Temperature.IsOn = true;
         host.RenderFrame();
         Assert.NotNull(label.Background);
-        Assert.All(others, t => Assert.Null(t.Background));
+        Assert.All(others, t => Assert.Same(label.Background, t.Background));
         rig.Vm.Temperature.IsOn = false;
         host.RenderFrame();
+        Assert.All(others, t => Assert.Equal((null, SunMoonOverlay.LabelWidth, default(Thickness)), (t.Background, t.Width, t.Padding)));
         Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(TextBlock.BackgroundProperty));
         Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(TextBlock.PaddingProperty));
         Assert.Equal(DependencyProperty.UnsetValue, label.ReadLocalValue(FrameworkElement.MarginProperty));
@@ -358,8 +361,134 @@ public class LayerWiringTests
         // On from the start (saved on).
         var saved = await StartAsync(r => r.Vm.Temperature.IsOn = true);
         saved.Scene.Host!.RenderFrame();
-        Assert.NotNull(saved.Overlay.Children.OfType<TextBlock>().Single(t => t.Text == "M6.0").Background);
+        Assert.All(saved.Overlay.Children.OfType<TextBlock>(), t => Assert.NotNull(t.Background));
         saved.Scene.Host!.Dispose();
+    });
+
+    [Fact]
+    public void MarksHaveADarkEdgeOnlyWhileTemperatureIsOn() => StaAsync.Run(async () =>
+    {
+        foreach (bool fromTheStart in new[] { false, true })
+        {
+            var rig = await StartAsync(r => r.Vm.Temperature.IsOn = fromTheStart);
+            var host = rig.Scene.Host!;
+            var (events, lightning) = (host.Layers.OfType<EventsSceneLayer>().Single(), host.Layers.OfType<LightningSceneLayer>().Single());
+            Assert.Equal((fromTheStart, fromTheStart), (events.OverTemperature, lightning.OverTemperature));
+            rig.Vm.Temperature.IsOn = !fromTheStart;
+            Assert.Equal((!fromTheStart, !fromTheStart), (events.OverTemperature, lightning.OverTemperature));
+            Assert.True(host.IsSceneDirty);   // drawn on the next frame
+            host.Dispose();
+        }
+    });
+
+    // ---------------------------------------------------------------- the reading under a resting pointer
+
+    private static TemperatureMap MapOf(int hour, float celsius) =>
+        new(T0.AddHours(hour), T0.AddHours(-8), new ScalarGrid(4, 3, 90, -90, 0, 90, [.. Enumerable.Repeat(celsius, 12)]));
+
+    /// <summary>The scene with the hover tip as LayerHost leaves it after the mouse has come to rest somewhere.</summary>
+    private sealed class TipRig
+    {
+        public Rig Rig { get; }
+        public LayerHost Host { get; }
+        public bool IsOpen { get; set; }
+        public object? Content { get => Host.HoverTip.Content; set => Host.HoverTip.Content = value; }
+        public TemperatureViewModel Temperature => Rig.Vm.Temperature;
+
+        private TipRig(Rig rig) => (Rig, Host) = (rig, rig.Scene.Host!);
+
+        public static async Task<TipRig> StartAsync(bool overAMap) => new(await LayerWiringTests.StartAsync(r =>
+        {
+            if (overAMap) (r.Vm.Temperature.IsOn, r.Vm.Temperature.Map) = (true, MapOf(0, 10));
+        }));
+
+        public void Rest(Point at)
+        {
+            Rig.Scene.Hover = new(() => at, () => IsOpen, () => IsOpen = false);
+            Content = Host.Pick(at, hover: true)?.Tooltip;
+            IsOpen = Content is not null;
+        }
+    }
+
+    [Fact]
+    public void TheReadingUnderARestingPointerChangesWithTheColors() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: true);
+        t.Rest(new(400, 200));
+        Assert.Equal("50 °F (10 °C) · 12.1°N 0.0°E", t.Content);
+
+        // At no moment does the number belong to another map than the colors.
+        var seen = new List<(object? Content, (int, int, int) Color)>();
+        t.Host.Composed += (_, _) => seen.Add((t.Content, Pixel(t.Host.ComposedImage, 0, 8)));
+        t.Temperature.Map = MapOf(1, 30);
+        Assert.Equal("50 °F (10 °C) · 12.1°N 0.0°E", t.Content);
+        await Settled(t.Host);
+        Assert.Equal(("86 °F (30 °C) · 12.1°N 0.0°E", Color(ColorScale.Now, 30)), seen[^1]);
+        Assert.True(t.IsOpen);
+
+        t.Temperature.Map = null;   // the fetch failed: no map, so no reading
+        await Settled(t.Host);
+        Assert.False(t.IsOpen);
+
+        t.Temperature.Map = MapOf(2, 20);   // it does not open by itself
+        await Settled(t.Host);
+        Assert.False(t.IsOpen);
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void SwitchingTemperatureOffClosesItsReading() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: true);
+        t.Rest(new(400, 200));
+        t.Temperature.IsOn = false;
+        await Settled(t.Host);
+        Assert.False(t.IsOpen);
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void AnEventsTipUnderTheRestingPointerStays() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: true);
+        t.Rest(new(400, 300));   // the quake
+        var content = Assert.IsType<string>(t.Content);
+        Assert.StartsWith("M6.0", content);
+        int changes = 0;
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ContentControl.ContentProperty, typeof(ToolTip))
+            .AddValueChanged(t.Host.HoverTip, (_, _) => changes++);
+        foreach (var map in new[] { MapOf(1, 30), null })
+        {
+            t.Temperature.Map = map;
+            await Settled(t.Host);
+            Assert.Equal((content, true, 0), (t.Content, t.IsOpen, changes));
+        }
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void WithTemperatureOffAComposeLeavesTheTipAlone() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: false);
+        t.Rest(new(2, 2));
+        (t.Content, t.IsOpen) = ("anything", true);
+        await t.Host.RecomposeNowAsync();
+        Assert.IsType<PerspectiveCamera>(t.Rig.Viewport.Camera).Position = new(2.5, 0, 0);
+        t.Host.RenderFrame();
+        Assert.Equal(("anything", true), (t.Content, t.IsOpen));
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void TheReadingFollowsTheGlobeTurningUnderARestingPointer() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: true);
+        t.Rest(new(400, 200));
+        Assert.Equal("50 °F (10 °C) · 12.1°N 0.0°E", t.Content);
+        t.Rig.Scene.LookAt(new GeoPosition(0, 90));
+        t.Host.RenderFrame();
+        Assert.Equal("50 °F (10 °C) · 12.1°N 90.0°E", t.Content);
+        t.Host.Dispose();
     });
 
     [Fact]
@@ -394,6 +523,7 @@ public class LayerWiringTests
         var rig = await StartAsync(r => r.Vm.Temperature.IsOn = true);
         var host = rig.Scene.Host!;
         host.Layers.OfType<TemperatureLayer>().Single().Show(TenDegrees, ColorScale.Now, true, (v, _) => TemperatureText.Reading(v));
+        await Settled(host);
         Point quake = new(400, 300), beside = new(400, 200), sky = new(2, 2);
 
         Assert.Equal(EventsSceneLayer.LayerId, host.Pick(quake, hover: true)?.LayerId);
