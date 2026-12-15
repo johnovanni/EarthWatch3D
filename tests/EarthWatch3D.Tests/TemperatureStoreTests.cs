@@ -95,6 +95,7 @@ public sealed class TemperatureStoreTests : IDisposable
         File.WriteAllBytes(FileFor("2026120819"), [0]);
         File.WriteAllBytes(FileFor("2026121519"), [0]);
         File.WriteAllBytes(FileFor("2026121519") + ".abc.tmp", [0]);
+        File.SetLastWriteTimeUtc(FileFor("2026121519") + ".abc.tmp", DateTime.UtcNow.AddHours(-2));
         File.WriteAllBytes(Path.Combine(_dir, "notes.txt"), [0]);
         s.Prune();
         Assert.False(File.Exists(FileFor("2026120818")));
@@ -139,5 +140,71 @@ public sealed class TemperatureStoreTests : IDisposable
             s.Put(hour, GfsSamples.Message(12, lead));
             Assert.Equal(hour, s.TryGet(hour)!.ValidUtc);
         });
+    }
+
+    private static byte[] Older() => GfsSamples.Message(6, 13);    // valid 19:00 from the 06Z run
+    private static byte[] Newer() => GfsSamples.Message(12, 7);    // valid 19:00 from the 12Z run
+
+    [Fact]
+    public void AnOldFailedReadDoesNotDeleteTheGoodFileThatReplacedIt()
+    {
+        var s = Store();
+        File.WriteAllBytes(FileFor("2026121519"), [1, 2, 3]);
+        var once = false;
+        s.BetweenReadAndDecode = _ => { if (once) return; once = true; s.Put(GfsSamples.SampleHour, Newer()); };
+        var first = s.TryGet(GfsSamples.SampleHour);   // read the damaged bytes, then the good file arrived
+        Assert.True(File.Exists(FileFor("2026121519")));
+        Assert.True(s.Has(GfsSamples.SampleHour));
+        Assert.NotNull(s.TryGet(GfsSamples.SampleHour));
+        Assert.True(first is null || first.RunUtc.Hour == 12);
+    }
+
+    [Fact]
+    public void ASlowReaderDoesNotPutOlderBytesOverNewerOnesInMemory()
+    {
+        Store().Put(GfsSamples.SampleHour, Older());
+        var s = Store();   // cold memory
+        var once = false;
+        s.BetweenReadAndDecode = _ => { if (once) return; once = true; s.Put(GfsSamples.SampleHour, Newer()); };
+        s.TryGet(GfsSamples.SampleHour);
+        Assert.Equal(12, s.TryGet(GfsSamples.SampleHour)!.RunUtc.Hour);
+    }
+
+    [Fact]
+    public void PruneDoesNotDeleteATempFileAPutIsUsing()
+    {
+        var s = Store();
+        s.BeforeRename = _ => { s.BeforeRename = null; s.Prune(); };
+        s.Put(GfsSamples.SampleHour, GfsSamples.Sample());   // would throw FileNotFoundException if Prune took its temp file
+        Assert.NotNull(s.TryGet(GfsSamples.SampleHour));
+    }
+
+    [Fact]
+    public void AFileOpenByAnotherProgramGivesNullNotAnException()
+    {
+        var s = Store();
+        File.WriteAllBytes(FileFor("2026121519"), Older());
+        using (new FileStream(FileFor("2026121519"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Null(s.TryGet(GfsSamples.SampleHour));
+        Assert.NotNull(s.TryGet(GfsSamples.SampleHour));
+    }
+
+    [Fact]
+    public void PutGetAndPruneTogetherFromADamagedFileNeverThrowOrLoseTheMap()
+    {
+        var s = Store();
+        File.WriteAllBytes(FileFor("2026121519"), [1, 2, 3]);
+        Parallel.For(0, 8, new ParallelOptions { MaxDegreeOfParallelism = 8 }, w =>
+        {
+            for (var i = 0; i < 25; i++)
+            {
+                if (w % 4 == 0) s.Put(GfsSamples.SampleHour, i % 2 == 0 ? Older() : Newer());
+                else if (w % 4 == 1) s.Prune();
+                else _ = s.TryGet(GfsSamples.SampleHour);   // must not throw
+            }
+        });
+        s.Put(GfsSamples.SampleHour, Newer());
+        Assert.NotNull(s.TryGet(GfsSamples.SampleHour));
+        Assert.NotNull(Store().TryGet(GfsSamples.SampleHour));
     }
 }
