@@ -18,6 +18,22 @@ public class SnapshotScenesTests : IDisposable
     }
 
     [Fact]
+    public void TemperatureIsALayerOfAScene()
+    {
+        var scene = Assert.Single(SnapshotDiagnostic.LoadScenes(Write("""
+            { "scenes": [ { "name": "t", "displayTimeUtc": "2026-12-15T19:00:00Z", "layers": ["Temperature"] } ] }
+            """)));
+        Assert.Equal(["temperature"], scene.Layers);
+        var layers = new EarthWatch3D.App.ViewModels.LayersViewModel(new FakeSettingsStore());
+        SnapshotDiagnostic.SetLayers(layers, scene.Layers);
+        Assert.True(layers.ShowTemperature);
+        Assert.False(layers.ShowQuakes);
+        SnapshotDiagnostic.SetLayers(layers, ["quakes"]);
+        Assert.False(layers.ShowTemperature);
+        Assert.True(layers.ShowQuakes);
+    }
+
+    [Fact]
     public void ParsesAValidFile()
     {
         var scenes = SnapshotDiagnostic.LoadScenes(Write("""

@@ -14,6 +14,7 @@ using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Storage;
 using EarthWatch3D.Core.Temperature;
+using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth;
 using GlobeCore.Feeds;
 using GlobeCore.Geo;
@@ -305,6 +306,30 @@ public class LayerWiringTests
         Assert.True(host.Layers.OfType<LinesImageLayer>().Single().DarkLines);
         Assert.True(host.Layers.OfType<TemperatureLayer>().Single().IsVisible);
         Assert.Equal((0.0, false), (host.Illumination!.NightStrength, host.Illumination.DrawTerminator));
+        host.Dispose();
+    });
+
+    [Fact]
+    public void TheMapOfTheViewModelIsOnTheGlobeEvenOneThatCameBeforeTheGlobeLoaded() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => { r.Vm.Layers.ShowTemperature = true; r.Vm.Temperature.Map = new TemperatureMap(T0, T0.AddHours(-8), TenDegrees); });
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        Assert.Equal(Color(ColorScale.Now, 10), Pixel(host.ComposedImage, 0, 8));
+        Assert.Equal("50 °F (10 °C) · 12.1°N 0.0°E", host.Pick(new Point(400, 200), hover: true)?.Tooltip);
+
+        vm.Temperature.Map = new TemperatureMap(T0.AddHours(1), T0.AddHours(-8), new ScalarGrid(4, 3, 90, -90, 0, 90, [.. Enumerable.Repeat(30f, 12)]));
+        await Settled(host);
+        Assert.Equal(Color(ColorScale.Now, 30), Pixel(host.ComposedImage, 0, 8));
+
+        vm.Temperature.Map = null;   // no map for the hour: the plain globe, never the old colors
+        await Settled(host);
+        Assert.Equal((200, 200, 200), Pixel(host.ComposedImage, 0, 8));
+        Assert.Null(host.Pick(new Point(400, 200), hover: true));
+
+        // The snapshot waits for a map that is on its way.
+        Assert.False(SnapshotDiagnostic.IsBusy(rig.Scene));
+        vm.Temperature.IsLoading = true;
+        Assert.True(SnapshotDiagnostic.IsBusy(rig.Scene));
         host.Dispose();
     });
 

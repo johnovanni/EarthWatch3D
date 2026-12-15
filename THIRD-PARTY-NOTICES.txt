@@ -194,3 +194,4 @@ Earthquakes: U.S. Geological Survey. Tropical cyclones: NOAA National Hurricane 
 and GDACS (European Commission and United Nations). Weather alerts: NOAA National
 Weather Service. Severe storms: NASA EONET. Lightning: NOAA GOES Geostationary
 Lightning Mapper. Clouds: NASA GIBS (VIIRS NOAA-21 true colour).
+Air temperature: NOAA/NCEP Global Forecast System (GFS).

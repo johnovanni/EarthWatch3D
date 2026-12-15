@@ -20,6 +20,9 @@ public sealed class ColorScale
     /// <summary>Highest stop value.</summary>
     public double Max => _values[^1];
 
+    /// <summary>The values where one color ends and the next begins, lowest first; <see cref="Argb"/> is linear between them.</summary>
+    public IReadOnlyList<double> Stops => Array.AsReadOnly(_values);
+
     /// <summary>Air temperature in °C.</summary>
     public static ColorScale Now { get; } = new(
         new double[] { -40, -25, -10, 0, 10, 20, 30, 40, 50 },

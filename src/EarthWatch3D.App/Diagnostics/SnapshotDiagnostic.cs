@@ -85,6 +85,15 @@ public static class SnapshotDiagnostic
         if (options.SnapshotPath != null) Application.Current.Shutdown(exitCode);
     }
 
+    /// <summary>Turns the named layers on and all the others off.</summary>
+    internal static void SetLayers(LayersViewModel layers, IReadOnlyList<string> on)
+    {
+        bool On(string n) => on.Contains(n, StringComparer.OrdinalIgnoreCase);
+        layers.ShowQuakes = On("quakes"); layers.ShowCyclones = On("cyclones"); layers.ShowAlerts = On("alerts");
+        layers.ShowEonet = On("eonet"); layers.ShowCoastlines = On("coastlines"); layers.ShowPlates = On("plates");
+        layers.ShowLightning = On("lightning"); layers.ShowClouds = On("clouds"); layers.ShowTemperature = On("temperature");
+    }
+
     /// <summary>
     /// The <c>--snapshot-scenes</c> run: for each scene, moves <paramref name="sceneClock"/> (the display clock; the feeds' clock stays put, so they do not run again;
     /// it otherwise stands still) to its display time, sets exactly its layers and camera, waits as the single --snapshot run does (every feed
@@ -105,11 +114,7 @@ public static class SnapshotDiagnostic
                 try
                 {
                     sceneClock.Now = s.DisplayTimeUtc;   // stands still until the next scene
-                    var layers = vm.Layers;
-                    bool On(string n) => s.Layers.Contains(n, StringComparer.OrdinalIgnoreCase);
-                    layers.ShowQuakes = On("quakes"); layers.ShowCyclones = On("cyclones"); layers.ShowAlerts = On("alerts");
-                    layers.ShowEonet = On("eonet"); layers.ShowCoastlines = On("coastlines"); layers.ShowPlates = On("plates");
-                    layers.ShowLightning = On("lightning"); layers.ShowClouds = On("clouds");
+                    SetLayers(vm.Layers, s.Layers);
                     vm.Tick();   // the display time follows the clock
                     if (s.LookAt is { } at) scene.LookAt(at);
                     else if (s.FaceSun)
@@ -215,13 +220,14 @@ public static class SnapshotDiagnostic
 
     /// <summary>
     /// True until the globe is loaded (the scene has no layer host yet), and while the host's compose is not idle
-    /// (running, queued, or owed by a throttled request), a cloud image or an Areas rebuild is waiting, or a store, zone
-    /// or display-time change has not yet been worked into the visible events.
+    /// (running, queued, or owed by a throttled request), a cloud image or an Areas rebuild is waiting, the temperature map
+    /// for the display time is being read or fetched, or a store, zone or display-time change has not yet been worked into the visible events.
     /// </summary>
     internal static bool IsBusy(SceneController scene) =>
         scene.Host is not { } host || !host.IsComposeIdle
         || host.Layers.OfType<CloudsImageLayer>().Any(l => l.IsBuilding)
         || host.Layers.OfType<AreasImageLayer>().Any(l => l.IsBusy)
+        || scene.IsTemperatureLoading
         || host.Layers.OfType<EventsSceneLayer>().Any(l => l.IsEvaluationPending);
 
     /// <summary>The Areas layer's <see cref="AreasImageLayer.AreasSettled"/> (true before the globe is loaded: nothing to show).</summary>

@@ -40,10 +40,15 @@ public partial class MainViewModel : ObservableObject
         SunMoon = new SunMoonViewModel { Units = _units };
         Layers = new LayersViewModel(settings);
         Display = new DisplayOptionsViewModel(settings);
-        Temperature = new TemperatureViewModel();
+        Temperature = new TemperatureViewModel { IsOn = Layers.ShowTemperature };
         Status = new StatusViewModel(dispatcher);
         Selection = new SelectionViewModel(() => DisplayTimeUtc, () => Units);
         _currentFilter = BuildFilter();
+        // The strip's button is the switch, whoever turns it (the user, --layers or a snapshot scene).
+        Layers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LayersViewModel.ShowTemperature)) Temperature.IsOn = Layers.ShowTemperature;
+        };
         Layers.PropertyChanged += OnFilterInputChanged;
         Display.PropertyChanged += OnFilterInputChanged;
         // Subscribed first, so the Sun/Moon card is current before any other listener runs.

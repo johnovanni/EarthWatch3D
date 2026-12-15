@@ -42,8 +42,13 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
   avoid that. Contains EUMETSAT data.
 - **Clouds** (NASA GIBS): a cloud image from the previous day's VIIRS satellite pass, fetched once a day. Off by
   default.
+- **Temperature** (NOAA GFS weather model): the air temperature 2 m above ground around the world, for the hour nearest
+  the time bar, live or in the replay. A card at the lower left shows the color legend in °F and °C, the hour of the map
+  on the globe and the source; pointing at the globe gives the reading there. The values are a weather model's, not
+  thermometer readings. Off by default: about 21 MB a day while on, plus about 0.9 MB for each earlier hour you replay
+  (kept on disk for the 7 days). While it is on, clouds and night shading are hidden, so each color always means the same.
 - **Data use:** the status bar shows how much has been downloaded today ("Today: 123 MB"). Settings can set a daily
-  limit; when it is reached, lightning pauses and the status bar says so, and the other layers carry on.
+  limit; when it is reached, lightning and temperature pause and the status bar says so, and the other layers carry on.
 - **Settings** (gear button): the daily limit, km or miles, and your free EUMETSAT key and secret for MTG lightning. The
   key is stored encrypted for your Windows account.
 - **About** (**i** button): version, credits, licences, the data folder and a button that opens the licence texts.
@@ -108,7 +113,7 @@ with `dotnet test -c Release --filter Category=Perf`.
 | **Face Sun** / **Face Moon** (card) | Turn the globe so the point under the Sun or the Moon faces you |
 | Hover over an event | A one-line tooltip (quake, storm, alert area or EONET storm; also the Sun and Moon markers) |
 | Click an event | Open its details panel; click empty space, **×** or press Esc to close it |
-| Layer strip buttons | Show or hide earthquakes, cyclones, US alerts, EONET storms, lightning, clouds, boundaries (coastlines and country borders), plate boundaries; ☰ shows the labels |
+| Layer strip buttons | Show or hide earthquakes, cyclones, US alerts, EONET storms, lightning, clouds, temperature, boundaries (coastlines and country borders), plate boundaries; ☰ shows the labels |
 | **⋯** / **Display ▸** | Display options: minimum magnitude, 24 h or 7 days, alert types, night shade, day/night line |
 | ◀◀ ▾ / ▾ ▶▶ | Step the display time back or forward (10 min or 1 hour) |
 | Time slider | Pick any time in the last 7 days |
@@ -124,7 +129,7 @@ These command-line options are for checking the app without a screen capture too
 |---|---|
 | `--snapshot <png path>` | Once the globe image is shown, saves a picture of the window (rendered by the app itself, at the window's DPI) as a PNG and exits. Exit code 1 if saving failed. |
 | `--face-sun` | Once the globe image is shown, turns the camera to the Sun (as the Face Sun button does). With `--snapshot`, the picture is taken after the turn. |
-| `--layers <list>` | Switches the named layers on for this run only (nothing is saved): any of `quakes`, `cyclones`, `alerts`, `eonet`, `coastlines` (or `boundaries`, the same layer: the Boundaries button), `plates`, `lightning`, `clouds`, separated by commas, for example `--layers plates`. |
+| `--layers <list>` | Switches the named layers on for this run only (nothing is saved): any of `quakes`, `cyclones`, `alerts`, `eonet`, `coastlines` (or `boundaries`, the same layer: the Boundaries button), `plates`, `lightning`, `clouds`, `temperature`, separated by commas, for example `--layers plates`. |
 | `--look-at <lat,lon>` | Once the globe image is shown, turns the camera at once to look straight down on that point, in degrees (north and east positive), for example `--look-at 10,-165`. |
 | `--delay-ms <N>` | With `--snapshot`: wait N milliseconds before the picture (default 1500). |
 | `--dialog <about\|welcome>` | Once the globe is shown, opens that dialog over the main window. With `--snapshot`, the picture is of the dialog alone (the main window is not saved) and the app then exits. Without `--offline-samples`, closing the Welcome marks it as seen in your real settings. |
@@ -136,7 +141,8 @@ These command-line options are for checking the app without a screen capture too
 The samples were captured around 19:15–20:30 UTC on 2026-11-11. They hold the outline of only one NWS zone (PZZ150,
 off the Washington coast), so offline every alert that names zones is drawn in that one zone: enough to see that
 zones load and draw, not where those alerts really were. The GDACS track and wind areas are Pena's only; the other
-GDACS storms appear as glyphs without tracks.
+GDACS storms appear as glyphs without tracks. The temperature sample is one later map, valid 2026-12-15 19:00 UTC, so
+`--layers temperature` needs `--display-time 2026-12-15T19:00:00Z`; at any other hour the card says there is no map.
 
 For example:
 
@@ -192,6 +198,8 @@ measured numbers are in [docs/perf.md](docs/perf.md).
   and cones) and [GDACS](https://www.gdacs.org/), the Global Disaster Alert and Coordination System (European
   Commission and United Nations).
 - **US weather alerts:** [NOAA National Weather Service](https://www.weather.gov/) API, alerts and forecast zones.
+- **Air temperature:** NOAA/NCEP [Global Forecast System (GFS)](https://registry.opendata.aws/noaa-gfs-bdp-pds/), a
+  weather model.
 - **Severe storms:** [NASA EONET](https://eonet.gsfc.nasa.gov/), the Earth Observatory Natural Event Tracker.
 
 The data sources, their URLs and how often they are read are listed in [docs/data-sources.md](docs/data-sources.md).

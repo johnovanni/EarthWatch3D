@@ -4,6 +4,9 @@
         xmlns:helix="http://helix-toolkit.org/wpf"
         xmlns:views="clr-namespace:EarthWatch3D.App.Views"
         Title="EarthWatch3D" Icon="/EarthWatch3D.App;component/app.ico" Height="720" Width="1100" Background="#04060E">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="B2V"/>
+    </Window.Resources>
     <!-- The globe, markers, overlay and camera input are wired by Controllers/SceneController. -->
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
@@ -39,6 +42,8 @@
         <views:SunMoonCard x:Name="Card" Grid.Row="0" DataContext="{Binding SunMoon}"/>
         <Canvas x:Name="Overlay" Grid.Row="0" IsHitTestVisible="False"/>
         <views:LayerStrip x:Name="Strip" Grid.Row="0"/>
+        <views:TemperatureCard x:Name="TemperatureCard" Grid.Row="0" DataContext="{Binding Temperature}"
+                               Visibility="{Binding IsOn, Converter={StaticResource B2V}}"/>
         <views:DetailsPanel x:Name="Details" Grid.Row="0" DataContext="{Binding Selection}"/>
         <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"/>
     </Grid>

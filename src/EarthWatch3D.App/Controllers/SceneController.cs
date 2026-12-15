@@ -11,6 +11,7 @@ using EarthWatch3D.Core.Events;
 using EarthWatch3D.Core.Feeds.Nws;
 using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Lightning;
+using EarthWatch3D.Core.Temperature;
 using GlobeCore.Earth;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Imaging;
@@ -150,6 +151,9 @@ public sealed class SceneController
     internal PerspectiveCamera? Camera => _viewport.Camera as PerspectiveCamera;
     internal HelixViewport3D Viewport => _viewport;
 
+    /// <summary>The temperature map for the display time is on its way (the diagnostics wait for it).</summary>
+    internal bool IsTemperatureLoading => _vm.Temperature.IsLoading;
+
     // ---------------------------------------------------------------- globe image and layers
 
     /// <summary>A daily cloud image has arrived (UI thread): the clouds layer builds it and recomposes the globe.</summary>
@@ -197,6 +201,7 @@ public sealed class SceneController
         var layers = _vm.Layers;
         _clouds = new CloudsImageLayer(baseImage, layers, _sta, _log, () => _closed) { IsVisible = CloudsShown };
         _temperature = new TemperatureLayer(baseImage.Width, baseImage.Height) { IsVisible = _vm.Temperature.IsOn };
+        DrawTemperatureMap(_temperature);   // one may have arrived while the base was loading
         _areas = new AreasImageLayer(baseImage.Width, baseImage.Height, () => _events.Visible, () => _vm.CurrentFilter,
                                      Zones, _sta, _log, () => _closed, _window.Dispatcher);
         _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed)
@@ -273,6 +278,12 @@ public sealed class SceneController
     // White clouds would look like a temperature.
     private bool CloudsShown => _vm.Layers.ShowClouds && !_vm.Temperature.IsOn;
 
+    private void DrawTemperatureMap(TemperatureLayer layer)
+    {
+        if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading);
+        else layer.Clear();
+    }
+
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
@@ -288,6 +299,7 @@ public sealed class SceneController
                 // The first of these may have started a compose that misses the others: follow it at once, not 250 ms later.
                 _ = _host.RecomposeNowAsync();
                 break;
+            case nameof(TemperatureViewModel.Map): DrawTemperatureMap(_temperature); break;
             case nameof(DisplayOptionsViewModel.NightStrength) or nameof(DisplayOptionsViewModel.ShowTerminator):
                 _host.RequestRecompose();   // throttled: the night-shade slider changes it many times a second
                 break;

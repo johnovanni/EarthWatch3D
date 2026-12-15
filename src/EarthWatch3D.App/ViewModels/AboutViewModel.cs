@@ -85,6 +85,7 @@ public sealed partial class AboutViewModel : ObservableObject
         list.AddRange(
         [
             new("NASA GIBS", "Clouds: VIIRS NOAA-21 true colour, NASA Global Imagery Browse Services", "https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api"),
+            new("NOAA GFS", "Air temperature: NOAA/NCEP Global Forecast System (GFS)", "https://registry.opendata.aws/noaa-gfs-bdp-pds/"),
             new("NASA Blue Marble", "Globe imagery: NASA Earth Observatory, Blue Marble Next Generation (R. Stöckli, 2004)", "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/"),
             new("Natural Earth", "Coastlines and borders (public domain)", "https://www.naturalearthdata.com/"),
             new("Plate boundaries", "Peter Bird (2003), PB2002; GIS conversion by Hugo Ahlenius, Nordpil. ODC-By 1.0", "https://github.com/fraxen/tectonicplates"),

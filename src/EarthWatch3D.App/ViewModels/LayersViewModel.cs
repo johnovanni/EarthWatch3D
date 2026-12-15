@@ -19,6 +19,8 @@ public partial class LayersViewModel : ObservableObject
     [ObservableProperty] private bool _showPlates;
     [ObservableProperty] private bool _showLightning;
     [ObservableProperty] private bool _showClouds;
+    /// <summary>The Temperature layer's switch; <see cref="TemperatureViewModel.IsOn"/> follows it.</summary>
+    [ObservableProperty] private bool _showTemperature;
     /// <summary>The clouds legend's line saying which day the image is from; set by the scene.</summary>
     [ObservableProperty] private string _cloudsLegend = "No image yet.";
     /// <summary>
@@ -43,6 +45,7 @@ public partial class LayersViewModel : ObservableObject
         _showPlates = s.ShowPlates;
         _showLightning = s.ShowLightning;
         _showClouds = s.ShowClouds;
+        _showTemperature = s.ShowTemperature;
         _isExpanded = s.LayerStripExpanded;
     }
 
@@ -61,6 +64,7 @@ public partial class LayersViewModel : ObservableObject
     partial void OnShowPlatesChanged(bool value) => Save("plates");
     partial void OnShowLightningChanged(bool value) => Save("lightning");
     partial void OnShowCloudsChanged(bool value) => Save("clouds");
+    partial void OnShowTemperatureChanged(bool value) => Save("temperature");
     partial void OnIsExpandedChanged(bool value) => Save(null);
 
     // Layers turned on for this run only (--layers) and the saved value each must keep until the user toggles it.
@@ -69,7 +73,8 @@ public partial class LayersViewModel : ObservableObject
 
     /// <summary>
     /// Switches the named layers on for this run only (the <c>--layers</c> diagnostic): their saved values are kept, so nothing
-    /// persists unless the user toggles that layer. Names: quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds
+    /// persists unless the user toggles that layer. Names: quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds,
+    /// temperature
     /// (as <see cref="Diagnostics.LaunchOptions.CanonicalLayer"/> gives them: --layers boundaries arrives here as coastlines).
     /// </summary>
     public void TurnOnForThisRun(IEnumerable<string> names)
@@ -83,7 +88,7 @@ public partial class LayersViewModel : ObservableObject
                 {
                     "quakes" => ShowQuakes, "cyclones" => ShowCyclones, "alerts" => ShowAlerts,
                     "eonet" => ShowEonet, "coastlines" => ShowCoastlines, "plates" => ShowPlates, "lightning" => ShowLightning,
-                    "clouds" => ShowClouds, _ => null,
+                    "clouds" => ShowClouds, "temperature" => ShowTemperature, _ => null,
                 };
                 if (saved is null) continue;
                 _transient.TryAdd(n, saved.Value);
@@ -97,6 +102,7 @@ public partial class LayersViewModel : ObservableObject
                     case "plates": ShowPlates = true; break;
                     case "lightning": ShowLightning = true; break;
                     case "clouds": ShowClouds = true; break;
+                    case "temperature": ShowTemperature = true; break;
                 }
             }
         }
@@ -118,6 +124,7 @@ public partial class LayersViewModel : ObservableObject
             ShowPlates = P("plates", ShowPlates),
             ShowLightning = P("lightning", ShowLightning),
             ShowClouds = P("clouds", ShowClouds),
+            ShowTemperature = P("temperature", ShowTemperature),
             LayerStripExpanded = IsExpanded,
         });
     }

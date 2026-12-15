@@ -59,6 +59,26 @@ public class CardReadabilityTests
     }
 
     [Fact]
+    public void AllTemperatureCardTextIsLightAndLargeEnough()
+    {
+        Sta.Run(() =>
+        {
+            var vm = new TemperatureViewModel { IsOn = true, Map = TemperatureTestMaps.Map(19), Message = "Loading temperatures…" };
+            var card = new TemperatureCard { DataContext = vm };
+            card.Measure(new Size(600, 400));
+            card.Arrange(new Rect(0, 0, 600, 400));
+            card.UpdateLayout();
+            AssertAllLight(card, 18);   // title, 6 x 2 labels, 2 units, detail, source, message
+            var texts = Descendants(card).OfType<TextBlock>().Where(t => Shown(t, card)).ToList();
+            Assert.All(texts, t => Assert.True(t.FontSize >= 13, $"'{TextOf(t)}' is {t.FontSize}"));
+            Assert.All(texts, t => Assert.True(t.DesiredSize.Width <= t.RenderSize.Width + t.Margin.Left + t.Margin.Right + 0.5, $"'{TextOf(t)}' is cut off"));
+            foreach (var s in new[] { "Temperature", "Air 2 m above ground, 15 Dec 19:00 UTC", "NOAA GFS weather model, not thermometer readings",
+                                      "Loading temperatures…", "°F", "°C", "−40", "122", "50" })
+                Assert.Contains(s, texts.Select(TextOf));
+        });
+    }
+
+    [Fact]
     public void AllSettingsWindowTextIsLight()
     {
         Sta.Run(() =>

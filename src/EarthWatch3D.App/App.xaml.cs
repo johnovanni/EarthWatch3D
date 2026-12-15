@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using EarthWatch3D.App.Controllers;
 using EarthWatch3D.App.Diagnostics;
 using EarthWatch3D.App.Services;
 using EarthWatch3D.App.ViewModels;
@@ -17,6 +18,7 @@ using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Lightning.Glm;
 using EarthWatch3D.Core.Lightning.Mtg;
 using EarthWatch3D.Core.Storage;
+using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Feeds;
 using GlobeCore.Imaging;
@@ -206,6 +208,13 @@ public partial class App : Application
             () => Volatile.Read(ref wantLightning), log);
         var glmEast = Glm(LightningSensor.GoesEast);
         var clouds = new GibsCloudsFeed(http, paths.CloudsDir, wall, () => Volatile.Read(ref wantClouds), log, DecodeForBlackCheck);
+        // Temperature: the controller keeps the feed on the hour nearest the display time, and shows the maps it saves.
+        var temperatureStore = new TemperatureStore(paths.TemperatureDir, wall, log);
+        var temperature = new TemperatureController(vm, temperatureStore.TryGet, () => _scheduler?.RunSoon(TemperatureFeed.FeedName),
+            () => meter.LimitReached, log);
+        var temperatureFeed = new TemperatureFeed(http, temperatureStore, wall, () => temperature.Wanted, () => meter.LimitReached,
+            temperature.FeedDisplayTime, () => temperature.HoursAhead, log);
+        temperatureFeed.MapReady += (_, hour) => Dispatcher.BeginInvoke(() => temperature.OnMapReady(hour));   // raised on the feed's thread
         IFeed[] feeds =
         [
             new UsgsFeed(http, store, wall, log),
@@ -217,11 +226,18 @@ public partial class App : Application
             Glm(LightningSensor.GoesWest),
             mtg,
             clouds,
+            temperatureFeed,
             new DeferredFeed(BoundaryData.FeedName, BoundaryData.FeedInterval, MakeBordersFeed()),
         ];
         var scheduler = _scheduler = new FeedScheduler(feeds, wall, log, AppInfo.FeedIdleNote);
         foreach (var status in scheduler.Statuses) vm.Status.Apply(status);   // grey dots until each first run
         scheduler.StatusChanged += (_, status) => vm.Status.Apply(status);   // background thread: Apply uses BeginInvoke
+        scheduler.StatusChanged += (_, status) =>
+        {
+            if (status.Name != TemperatureFeed.FeedName) return;
+            var askedHour = temperature.HourAskedFor;   // now, before the feed can run again
+            Dispatcher.BeginInvoke(() => temperature.OnFeedStatus(status, askedHour));
+        };
         // Offline, the diagnostics wait for the data: every feed has reported OK once and the zone downloads the NWS
         // feed asked for are done.
         Func<Task>? waitForData = null;
@@ -232,6 +248,7 @@ public partial class App : Application
             // The same goes for GLM East. GLM West is left out: whether it runs depends on where the camera faces.
             var allOk = AllFeedsOkOnce(scheduler, feeds
                 .Where(f => f != clouds || OfflineSamples.CloudsWanted(vm.Layers.ShowClouds, options.Layers))
+                .Where(f => f != temperatureFeed || OfflineSamples.TemperatureWanted(vm.Layers.ShowTemperature, options.Layers))
                 .Where(f => f != glmEast || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))
                 .Where(f => f is not GlmFeed || f == glmEast)
                 .Where(f => f != mtg || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))

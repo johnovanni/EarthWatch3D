@@ -14,7 +14,7 @@ namespace EarthWatch3D.App.Diagnostics;
 /// cache and settings; <c>--display-time &lt;ISO UTC&gt;</c> starts in replay at that time;
 /// <c>--look-at &lt;lat,lon&gt;</c> turns the camera to that point once the globe is shown;
 /// <c>--layers &lt;list&gt;</c> switches the named layers on for this run only, without saving (comma list of
-/// quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds; for example <c>--layers plates</c>; <c>boundaries</c>,
+/// quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds, temperature; for example <c>--layers plates</c>; <c>boundaries</c>,
 /// the name on the layer's button, is the same as <c>coastlines</c>).
 /// <c>--dialog about|welcome</c> opens that dialog once the globe is shown; with <c>--snapshot</c> the picture is of the
 /// dialog alone (not the main window).
@@ -30,7 +30,7 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
                                    string? SnapshotScenesFile = null, string? SnapshotOutDir = null)
 {
     public const int DefaultDelayMs = 1500;
-    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "coastlines", "plates", "lightning", "clouds"];
+    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "coastlines", "plates", "lightning", "clouds", "temperature"];
 
     /// <summary>
     /// Other names a layer is known by: the coastlines layer's button reads "Boundaries" (EW-002), while the saved setting

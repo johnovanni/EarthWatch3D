@@ -11,6 +11,8 @@ namespace EarthWatch3D.Core.Temperature.Gfs;
 /// </summary>
 public sealed class TemperatureFeed : IFeed, IFeedStatusNote
 {
+    /// <summary>The name of the source's status dot.</summary>
+    public const string FeedName = "Temperature";
     public const int MaxDownloadsPerRun = 12;
 
     private readonly FeedHttp _http;
@@ -29,7 +31,7 @@ public sealed class TemperatureFeed : IFeed, IFeedStatusNote
         _displayTime = displayTime; _hoursAhead = hoursAhead; _log = log;
     }
 
-    public string Name => "Temperature";
+    public string Name => FeedName;
     public TimeSpan Interval => TimeSpan.FromMinutes(1);
     public string? StatusNote => _note;
 

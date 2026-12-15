@@ -170,6 +170,7 @@ public class LaunchOptionsOfflineTests
         Assert.Equal(["plates", "coastlines"], o.Layers);
         Assert.Equal(["lightning"], LaunchOptions.Parse(["--layers", "Lightning"]).Layers);
         Assert.Equal(["clouds"], LaunchOptions.Parse(["--layers", "clouds"]).Layers);
+        Assert.Equal(["temperature", "coastlines"], LaunchOptions.Parse(["--layers", "temperature,coastlines"]).Layers);
         Assert.Equal(["coastlines"], LaunchOptions.Parse(["--layers", "boundaries"]).Layers);   // the button's name (EW-002)
         Assert.Null(LaunchOptions.Parse([]).Layers);
     }

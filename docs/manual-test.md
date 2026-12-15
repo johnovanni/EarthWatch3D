@@ -109,6 +109,17 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       flashes disappear, and come back when you press **NOW**. (Lightning is live only.)
 - [ ] **Clouds on/off:** the cloud button shows and hides the live cloud layer (it is off by default); there is no
       black gap in the clouds between 60° N and 60° S, and the globe looks as before with it off.
+- [ ] **Temperature on/off:** the thermometer button (off by default) colors the whole globe by air temperature within about
+      10 seconds, with dark coastlines and no clouds or night shading. The card at the lower left shows the legend in °F and
+      °C, "Air 2 m above ground, … UTC" and "NOAA GFS weather model, not thermometer readings". Turning it off brings back
+      the globe as it was, clouds and night side included. The choice is remembered after a restart.
+- [ ] **Temperature readings:** pointing at the globe shows for example "41 °F (5 °C) · 45.0°N 93.3°W", and its color matches the
+      legend. Pointing at a quake or storm still shows that event. With a details panel open, clicking empty globe closes it.
+- [ ] **Temperature in replay:** step back 1 hour: the card may say "Loading temperatures…" for some seconds, then names the new
+      hour. Play at 3600×: the maps follow, and the card always names the hour of the colors on the globe, not the clock's.
+- [ ] **Temperature without a map:** unplug the network and step back to an hour not seen before: the old colors go and the
+      card says "No temperature map for … UTC" (the **Temperature** dot turns amber). Plugged in again, the map comes by
+      itself.
 - [ ] **Settings, no key:** open Settings (gear). With the EUMETSAT key and secret empty, **Test** says a key is needed
       and nothing is saved. The **MTG** dot is grey ("not set up") and the lightning legend's MTG line says
       "MTG: not set up (Settings)".
@@ -130,7 +141,8 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       minutes of it at 5 minutes); that is the Meteosat rhythm, not a fault. The 15-minute window or longer has no gap.
 - [ ] **Daily limit:** in Settings set the daily limit to **10** MB and Save. As soon as **Today:** reaches 10 MB the
       GLM dots and the **MTG** dot turn **blue** (paused; the legend says "MTG: paused (daily limit)"), the status bar reads **Today: … MB (limit reached)**, no new flashes arrive, and
-      the other layers keep updating. Turning lightning off then turns the GLM and MTG dots grey (idle, "Not polled right
+      the other layers keep updating. With Temperature on, its dot turns blue too, and from the next hour the card says
+      "Paused: daily download limit reached". Turning lightning off then turns the GLM and MTG dots grey (idle, "Not polled right
       now"). Setting the limit to
       empty (no limit) resumes lightning at the next update (within 20 s). The count is kept when you restart the app
       on the same day.
@@ -208,6 +220,15 @@ dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\
 The third command shows the lightning samples (the GLM files are from 19:00 UTC, so a 15-minute window ending at
 19:10 holds them; at 20:00 they would already have faded out): about 700 flashes over South America in orange age
 colours, plus clouds. The **Today:** figure counts the sample files' bytes.
+
+For the temperature sample (one map, valid 2026-12-15 19:00 UTC):
+
+```
+dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\Samples --display-time 2026-12-15T19:00:00Z --layers temperature,coastlines --look-at 20,20
+```
+
+Expect the colors of `docs\superpowers\specs\images\2026-12-15-temperature-now.png` with dark coastlines. Stepping back an hour
+says there is no map: the samples hold only this one.
 
 The window title ends with **— SAMPLE DATA (offline)** and the readout says **SAMPLE 11 Nov 20:00 UTC** (never
 LIVE), with all five dots green. The LIVE button reads **NOW** and is not lit red. Stepping back shows REPLAY as usual; **NOW** returns to SAMPLE. The app uses a

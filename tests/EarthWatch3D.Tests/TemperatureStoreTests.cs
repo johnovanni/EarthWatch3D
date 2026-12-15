@@ -50,6 +50,20 @@ public sealed class TemperatureStoreTests : IDisposable
     }
 
     [Fact]
+    public void AFolderThatCannotBeMadeIsLoggedNotThrown()
+    {
+        // The app must still start without its data folders (App.xaml.cs): the feed then fails with the reason.
+        Directory.CreateDirectory(_dir);
+        var file = Path.Combine(_dir, "file");
+        File.WriteAllText(file, "");
+        var s = new TemperatureStore(Path.Combine(file, "temperature"), _clock, _log);
+        Assert.Single(_log.Warnings);
+        Assert.False(s.Has(GfsSamples.SampleHour));
+        Assert.Null(s.TryGet(GfsSamples.SampleHour));
+        Assert.ThrowsAny<IOException>(s.Prune);
+    }
+
+    [Fact]
     public void SurvivesANewInstance()
     {
         Store().Put(GfsSamples.SampleHour, GfsSamples.Sample());

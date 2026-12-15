@@ -2,6 +2,7 @@ using System.IO;
 using EarthWatch3D.Core.Feeds;
 using EarthWatch3D.Core.Lightning.Glm;
 using EarthWatch3D.Core.Lightning.Mtg;
+using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Feeds;
@@ -11,7 +12,7 @@ namespace EarthWatch3D.App.Diagnostics;
 
 /// <summary>
 /// The <c>--offline-samples &lt;dir&gt;</c> diagnostic: every feed request is answered from the sample files in
-/// <c>tests\Samples</c> (captured 2026-11-11, about 19:15–20:30 UTC), so the app can be checked without a network.
+/// <c>tests\Samples</c> (captured 2026-11-11, about 19:15–20:30 UTC; the temperature map is for 2026-12-15 19:00 UTC), so the app can be checked without a network.
 /// Anything not mapped gets a 404, which the feeds treat as a failure.
 /// </summary>
 public static class OfflineSamples
@@ -28,6 +29,7 @@ public static class OfflineSamples
         "nhc_CurrentStorms.json", "nhc_track.kmz", "nhc_cone.kmz", "nhc_best_track.kmz", "nws_active.json", "nws_zone.json", "eonet_storms.json",
         "gibs_viirs_noaa21_truecolor_4096.jpg", "glm_g19_listing.xml", "glm_g19_sample.nc", "glm_g18_sample.nc",
         "eumetsat_token.json", "mtg_search.json", "mtg_lfl_sample.zip", "naturalearth_latest_release.json",
+        "gfs_t2m.grib2",
     ];
 
     /// <summary>
@@ -39,6 +41,10 @@ public static class OfflineSamples
     /// <summary>True when the clouds layer will be on: saved on, or named by <c>--layers</c> (which is applied after the feeds are set up).</summary>
     public static bool CloudsWanted(bool savedOn, IReadOnlyList<string>? layers) =>
         savedOn || layers?.Contains("clouds", StringComparer.OrdinalIgnoreCase) == true;
+
+    /// <summary>True when the Temperature layer will be on: saved on, or named by <c>--layers</c> (applied after the feeds are set up).</summary>
+    public static bool TemperatureWanted(bool savedOn, IReadOnlyList<string>? layers) =>
+        savedOn || layers?.Contains("temperature", StringComparer.OrdinalIgnoreCase) == true;
 
     /// <summary>True when the lightning layer will be on: saved on, or named by <c>--layers</c> (applied after the feeds are set up).</summary>
     public static bool LightningWanted(bool savedOn, IReadOnlyList<string>? layers) =>
@@ -138,6 +144,18 @@ public static class OfflineSamples
         // the real one (the feed reads only the tag and the date). The release files themselves are not mapped: a request
         // for them would 404 rather than reach the network.
         Map(NaturalEarthBoundarySource.LatestReleaseUrl.ToString(), "naturalearth_latest_release.json");
+
+        // Temperature: the one sample map, valid 2026-12-15 19:00 UTC (the 12 UTC run, 7 hours ahead). The index puts it alone in
+        // its file, so the byte range the feed asks for is the whole sample. Every other hour and run is a 404, as at
+        // NOAA for a file that is not posted yet. Without the sample file there is no index either.
+        var gfs = new GfsFile(new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc), 7);
+        var map = new FileInfo(Path.Combine(dir, "gfs_t2m.grib2"));
+        if (map.Exists)
+        {
+            Map(gfs.Data.ToString(), map.Name);
+            h.MapText(gfs.Index.ToString(),
+                $"1:0:d=2026121512:TMP:2 m above ground:7 hour fcst:\n2:{map.Length}:d=2026121512:RH:2 m above ground:7 hour fcst:\n");
+        }
         return h;
     }
 }

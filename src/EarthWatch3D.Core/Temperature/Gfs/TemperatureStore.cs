@@ -25,7 +25,12 @@ public sealed class TemperatureStore
     public TemperatureStore(string dir, IClock clock, IAppLog log)
     {
         _dir = dir; _clock = clock; _log = log;
-        Directory.CreateDirectory(dir);
+        // Without the folder the app still starts: nothing is found here, and the feed reports why it can keep nothing.
+        try { Directory.CreateDirectory(dir); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.Warn($"Could not create the temperature folder {dir}: {e.Message}", e);
+        }
     }
 
     // Test seams: run at exactly the points where another thread can interleave.

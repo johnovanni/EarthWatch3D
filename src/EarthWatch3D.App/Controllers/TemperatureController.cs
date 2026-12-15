@@ -1,0 +1,193 @@
+using System.ComponentModel;
+using System.Globalization;
+using EarthWatch3D.App.ViewModels;
+using EarthWatch3D.Core.Temperature.Gfs;
+using GlobeCore.Feeds;
+using GlobeCore.Logging;
+
+namespace EarthWatch3D.App.Controllers;
+
+/// <summary>
+/// Keeps the Temperature layer on the hour nearest the display time: tells the feed which hour to fetch, reads the saved
+/// maps off the UI thread, and decides which map is shown and what the card says when there is none. The last map stays
+/// until the next is ready, and is removed only when that one cannot be had (the fetch failed, or the daily download
+/// limit is reached). Used on the UI thread, except the members the feed reads.
+/// </summary>
+public sealed class TemperatureController
+{
+    public const string LoadingMessage = "Loading temperatures…";
+    public const string PausedMessage = "Paused: daily download limit reached";
+    /// <summary>How many hours after the one shown are fetched while a replay plays.</summary>
+    public const int HoursAheadWhilePlaying = 3;
+
+    private readonly MainViewModel _vm;
+    private readonly TemperatureViewModel _temperature;
+    private readonly Func<DateTime, TemperatureMap?> _read;
+    private readonly Action _runFeedSoon;
+    private readonly Func<bool> _limitReached;
+    private readonly IAppLog _log;
+
+    // Read by the feed on its own thread.
+    private volatile bool _wanted;
+    private volatile int _hoursAhead;
+    private long _displayTicks, _askedTicks;
+
+    private DateTime? _hour;         // the hour wanted now; null while off
+    private bool _missing;           // the store has been read for that hour and has no map
+    private bool _failed;            // fetching that hour has failed (the feed keeps trying)
+    private bool _paused;            // what the card last said about a missing map: the daily limit
+    private DateTime? _askedAgain;   // the hour the feed was sent back for (once), after a run for another hour
+
+    /// <param name="read">The saved map for an hour, or null (<see cref="TemperatureStore.TryGet"/>). Called on a pool thread.</param>
+    /// <param name="runFeedSoon">Makes the Temperature feed due at once.</param>
+    /// <param name="limitReached">True while the daily download limit is reached.</param>
+    public TemperatureController(MainViewModel vm, Func<DateTime, TemperatureMap?> read, Action runFeedSoon, Func<bool> limitReached, IAppLog log)
+    {
+        _vm = vm ?? throw new ArgumentNullException(nameof(vm));
+        _temperature = vm.Temperature;
+        _read = read ?? throw new ArgumentNullException(nameof(read));
+        _runFeedSoon = runFeedSoon ?? throw new ArgumentNullException(nameof(runFeedSoon));
+        _limitReached = limitReached ?? throw new ArgumentNullException(nameof(limitReached));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+
+        _temperature.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(TemperatureViewModel.IsOn) or nameof(TemperatureViewModel.View)) Update();
+        };
+        vm.Timeline.PropertyChanged += OnTimelineChanged;
+        vm.DisplayTimeChanged += (_, _) => Update();
+        vm.Ticked += (_, _) => CheckLimit();
+        Update();
+    }
+
+    // ---------------------------------------------------------------- read by the feed, on any thread
+
+    /// <summary>Maps are wanted: the layer is on, in the Now view.</summary>
+    public bool Wanted => _wanted;
+
+    public int HoursAhead => _hoursAhead;
+
+    /// <summary>The display time (UTC). The feed asks before each download, so this also notes which hour it works on.</summary>
+    public DateTime FeedDisplayTime()
+    {
+        long ticks = Volatile.Read(ref _displayTicks);
+        Volatile.Write(ref _askedTicks, ticks);
+        return new DateTime(ticks, DateTimeKind.Utc);
+    }
+
+    /// <summary>The hour nearest the last <see cref="FeedDisplayTime"/>: the one the feed's newest result is about.</summary>
+    public DateTime HourAskedFor => GfsFile.NearestHour(new DateTime(Volatile.Read(ref _askedTicks), DateTimeKind.Utc));
+
+    // ---------------------------------------------------------------- from the feed, on the UI thread
+
+    /// <summary>The feed has saved the map for an hour.</summary>
+    public void OnMapReady(DateTime hour)
+    {
+        if (_hour == hour) _ = LoadAsync(hour);
+    }
+
+    /// <summary>The feed's run has ended. <paramref name="askedHour"/> is <see cref="HourAskedFor"/> as it ended.</summary>
+    public void OnFeedStatus(FeedStatus status, DateTime askedHour)
+    {
+        if (_hour is not { } hour || _temperature.Map?.ValidUtc == hour) return;   // off, or nothing is missing
+        switch (status.State)
+        {
+            // The scheduler ignores RunSoon while the feed runs, so a run that ended without looking at this hour is followed
+            // by another at once. Idle: the layer was off for a moment. Otherwise the time moved on meanwhile; then only once
+            // for each hour, because a feed that fails before it reads the time must keep its growing wait between tries.
+            case FeedState.Idle:
+                _runFeedSoon();
+                break;
+            case FeedState.Ok or FeedState.Retrying or FeedState.Failing when askedHour != hour && _askedAgain != hour:
+                _askedAgain = hour;
+                _runFeedSoon();
+                break;
+            case FeedState.Ok:
+                _ = LoadAsync(hour);   // the map is saved, yet it was not read (the file was busy, say)
+                break;
+            case FeedState.Retrying or FeedState.Failing or FeedState.Paused:
+                _failed = true;   // if the limit is what stopped it, the card says that instead
+                if (!_missing) break;   // still being read: that result decides
+                ShowMissing(hour);
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- the display
+
+    private void OnTimelineChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TimelineViewModel.IsPlaying)) Update();
+    }
+
+    private void Update()
+    {
+        // Before the feed is told to run, so it reads the new values.
+        Volatile.Write(ref _displayTicks, _vm.DisplayTimeUtc.Ticks);
+        _hoursAhead = _vm.Timeline.IsPlaying ? HoursAheadWhilePlaying : 0;
+        _wanted = _temperature.IsOn && _temperature.View == TemperatureView.Now;
+
+        DateTime? hour = _wanted ? GfsFile.NearestHour(_vm.DisplayTimeUtc) : null;
+        if (hour == _hour) return;
+        _hour = hour;
+        _missing = _failed = _paused = false;
+        _askedAgain = null;
+        if (hour is not { } wanted)
+        {
+            _temperature.Map = null;
+            _temperature.IsLoading = false;
+            _temperature.Message = null;
+            return;
+        }
+        _temperature.IsLoading = true;
+        if (_temperature.Map is null) _temperature.Message = LoadingMessage;   // otherwise only if it is not saved: reading it takes 10 ms
+        _runFeedSoon();
+        _ = LoadAsync(wanted);
+    }
+
+    // Never throws: nothing awaits it.
+    private async Task LoadAsync(DateTime hour)
+    {
+        TemperatureMap? map = null;
+        try { map = await Task.Run(() => _read(hour)); }
+        catch (Exception ex) { _log.Error($"The temperature map for {hour:yyyy-MM-dd HH}:00 UTC could not be read", ex); }
+
+        if (_hour != hour) return;   // the time moved on, or the layer is off
+        if (map is not null)
+        {
+            _missing = _failed = _paused = false;
+            _temperature.Map = map;
+            _temperature.IsLoading = false;
+            _temperature.Message = null;
+        }
+        else if (_temperature.Map?.ValidUtc != hour)   // a later read may have found it already
+        {
+            _missing = true;
+            ShowMissing(hour);
+        }
+    }
+
+    // The card for an hour with no saved map. Only while it is still on its way does the last map stay.
+    private void ShowMissing(DateTime hour)
+    {
+        _paused = _limitReached();
+        bool coming = !_paused && !_failed;
+        if (!coming) _temperature.Map = null;
+        _temperature.IsLoading = coming;
+        _temperature.Message = _paused ? PausedMessage
+            : _failed ? string.Create(CultureInfo.InvariantCulture, $"No temperature map for {hour:HH:mm} UTC")
+            : LoadingMessage;
+    }
+
+    // Once a second: the limit can be reached by any source, and lifted at midnight or in Settings.
+    private void CheckLimit()
+    {
+        if (_hour is not { } hour || !_missing || _limitReached() == _paused) return;
+        if (_paused)
+        {
+            _failed = false;
+            _runFeedSoon();
+        }
+        ShowMissing(hour);
+    }
+}

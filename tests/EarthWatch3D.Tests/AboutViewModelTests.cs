@@ -38,6 +38,13 @@ public class AboutViewModelTests
     }
 
     [Fact]
+    public void TheTemperatureModelIsCredited()
+    {
+        var credit = Assert.Single(Make().Credits, c => c.Text == "Air temperature: NOAA/NCEP Global Forecast System (GFS)");
+        Assert.Equal("https://registry.opendata.aws/noaa-gfs-bdp-pds/", credit.Url);
+    }
+
+    [Fact]
     public void TheAppAsBuiltCreditsEumetsat()
     {
         var vm = new AboutViewModel(new RecordingLinkOpener(), @"C:\data");
