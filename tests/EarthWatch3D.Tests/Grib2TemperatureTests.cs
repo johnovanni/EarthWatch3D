@@ -120,23 +120,134 @@ public class Grib2TemperatureTests(ITestOutputHelper output)
         Assert.Throws<FormatException>(() => Grib2Temperature.Read(g.AsSpan(0, g.Length - 1).ToArray()));
     }
 
-    [Fact]
-    public void RefusesDamagedGroupTablesWithoutAnythingElse()
+    /// <summary>The refusal must come from one of the decoder's own checks, not from the catch-all around it.</summary>
+    private static void AssertRefusedByAGuard(byte[] g, string why, string? messagePart = null)
     {
-        // Flip octets of the section 5 description and the start of section 7: the result is either a map or
-        // a FormatException, never another exception type and never a huge allocation.
+        var ex = Record.Exception(() => Grib2Temperature.Read(g));
+        var fe = Assert.IsType<FormatException>(ex);
+        Assert.True(fe.InnerException is null, $"{why}: caught by the catch-all ({fe.InnerException?.GetType().Name}), not by a check");
+        if (messagePart != null) Assert.Contains(messagePart, fe.Message);
+    }
+
+    private static void Put32(byte[] g, int section, int octet, uint value)
+    {
+        var at = SectionStart(g, section) + octet - 1;
+        g[at] = (byte)(value >> 24); g[at + 1] = (byte)(value >> 16); g[at + 2] = (byte)(value >> 8); g[at + 3] = (byte)value;
+    }
+
+    [Fact]
+    public void RefusesAMessageCutShortWithItsLengthRewritten()
+    {
+        // With the total length in section 0 made to agree with the cut, only the per-section checks can refuse it.
+        var g = Message();
+        for (var i = 1; i < 100; i++)
+        {
+            var cut = (int)((long)g.Length * i / 100);
+            var part = g.AsSpan(0, cut).ToArray();
+            if (cut >= 16) System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(part.AsSpan(8, 8), (ulong)cut);
+            AssertRefusedByAGuard(part, $"cut at {cut}");
+        }
+    }
+
+    [Theory]
+    [InlineData(0u, "number of groups")]
+    [InlineData(1_038_241u, "number of groups")]
+    [InlineData(uint.MaxValue, "number of groups")]
+    public void RefusesAGroupCountOutOfRange(uint groups, string message)
+    {
+        var g = Message();
+        Put32(g, 5, 32, groups);
+        AssertRefusedByAGuard(g, $"{groups} groups", message);
+    }
+
+    [Fact]
+    public void RefusesGroupLengthsThatDoNotAddUp()
+    {
+        var g = Message();
+        var s5 = SectionStart(g, 5);
+        var last = (uint)((g[s5 + 42] << 24) | (g[s5 + 43] << 16) | (g[s5 + 44] << 8) | g[s5 + 45]);
+        Put32(g, 5, 43, last + 1);
+        AssertRefusedByAGuard(g, "last group one point too long", "do not add up");
+        Put32(g, 5, 43, last - 1);
+        AssertRefusedByAGuard(g, "last group one point too short", "do not add up");
+        Put32(g, 5, 43, uint.MaxValue);
+        AssertRefusedByAGuard(g, "last group claims 4 billion points");
+    }
+
+    [Fact]
+    public void RefusesTablesLargerThanTheDataSection()
+    {
+        // Claims of more groups or wider fields than the bytes can hold: refused by the length checks.
+        var g = Message();
+        Put32(g, 5, 32, 1_038_240);          // as many groups as points ...
+        g[SectionStart(g, 5) + 19] = 32;     // ... each with a 32-bit reference: 4 MB of table in 0.88 MB
+        AssertRefusedByAGuard(g, "tables larger than the section", "too short");
+    }
+
+    [Fact]
+    public void RefusesValuesLargerThanTheDataSection()
+    {
+        // Tables and lengths stay valid, but the groups are wider than the bytes can hold.
+        var g = Message();
+        var at = SectionStart(g, 5) + 35;    // octet 36: reference added to every group width
+        g[at] += 8;
+        AssertRefusedByAGuard(g, "wider groups", "too short");
+    }
+
+    [Fact]
+    public void RefusesGroupsWiderThan32Bits()
+    {
+        var g = Message();
+        g[SectionStart(g, 5) + 35] = 32;     // octet 36: every group is at least 32 bits wide, the widest more
+        AssertRefusedByAGuard(g, "groups over 32 bits", "wider than 32");
+    }
+
+    [Fact]
+    public void ClaimsOfHugeCountsDoNotAllocateHugeMemory()
+    {
+        // A real decode needs about 14 MB (long and float per point, plus the group tables). Claims of more must
+        // not grow it: no table or array is sized from an unchecked number.
+        var claims = new List<byte[]>();
+        var g = Message(); Put32(g, 5, 32, 1_038_240); g[SectionStart(g, 5) + 19] = 32; claims.Add(g);
+        g = Message(); Put32(g, 5, 32, uint.MaxValue); claims.Add(g);
+        g = Message(); Put32(g, 5, 43, uint.MaxValue); claims.Add(g);
+        g = Message(); Put32(g, 5, 38, uint.MaxValue); g[SectionStart(g, 5) + 41] = 255; claims.Add(g);
+        g = Message(); Put32(g, 7, 1, uint.MaxValue); claims.Add(g);
+        foreach (var claim in claims)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Throws<FormatException>(() => Grib2Temperature.Read(claim));
+            var used = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.True(used < 20_000_000, $"{used:N0} bytes allocated for a refused message");
+        }
+    }
+
+    [Fact]
+    public void DamagedDescriptionsGiveAMapOrACheckedRefusalOnly()
+    {
+        // Flip octets of the section 5 description and the start of section 7. Each result is a map or a
+        // refusal by a check (no inner exception, so never the catch-all), and each takes well under a second.
         var good = Message();
         var s5 = SectionStart(good, 5);
         var s7 = SectionStart(good, 7);
         var sites = Enumerable.Range(s5 + 11, 38).Concat(Enumerable.Range(s7 + 5, 40));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var refused = 0;
         foreach (var at in sites)
             foreach (var v in new byte[] { 0, 1, 0x7F, 0x80, 0xFF })
             {
                 var g = (byte[])good.Clone();
                 g[at] = v;
-                try { Grib2Temperature.Read(g); }
-                catch (FormatException) { }
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                var ex = Record.Exception(() => Grib2Temperature.Read(g));
+                Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 40_000_000, $"octet {at} = {v}: too much memory");
+                if (ex == null) continue;
+                refused++;
+                var fe = Assert.IsType<FormatException>(ex);
+                Assert.True(fe.InnerException is null, $"octet {at} = {v}: caught by the catch-all ({fe.InnerException?.GetType().Name})");
             }
+        Assert.True(refused > 100);
+        Assert.True(sw.Elapsed.TotalSeconds < 60, $"{sw.Elapsed.TotalSeconds:F1} s");
     }
 
     [Fact]
