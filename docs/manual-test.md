@@ -79,7 +79,7 @@ today, use the offline samples instead (see [Offline samples](#offline-samples) 
 ## Status dots and the network
 
 The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET, then the lightning, clouds,
-**Temperature** and **Borders** dots). Hover over one for its last update time or its error.
+**Temperature**, **Climate** and **Borders** dots). Hover over one for its last update time or its error.
 
 - [ ] **Borders:** within a minute of starting with the network on, the last dot, **Borders**, turns green. Its
       tooltip reads "Borders: updated …" and "Using Natural Earth 5.1.2 (2022-05-13); no newer release" (until
@@ -89,6 +89,10 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
 - [ ] **Temperature:** the dot is gray while the layer is off, and green within about 10 seconds of switching it on; its tooltip
       then says for example "Last downloaded: 15 Dec 19:00 UTC, from the 12:00 UTC run". It turns gray again within about 5
       seconds of switching the layer off, whatever color it had.
+- [ ] **Climate:** the dot is gray until Climate is opened on the Temperature card, and green once the record is there; its
+      tooltip then says for example "NASA GISTEMP to Nov 2026, checked 15 Dec 2026". It turns gray again within about 5
+      seconds of going back to **Now** (after a download that has begun is finished). Amber with "NASA's newer file couldn't
+      be used; …" means that NASA's newest file could not be read or looked incomplete, and the saved maps are kept.
 - [ ] With the network on, the five event dots turn green within a minute of starting.
 - [ ] **Unplug the network** (or turn Wi-Fi off) and wait. Each dot turns **amber** at its next failed update and
       **red** after three failures in a row. USGS and NWS do this within about 2–4 minutes; GDACS and NHC update every
@@ -131,16 +135,23 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       seconds the card names the hour nearest now.
 - [ ] **Climate, first time:** with Temperature on, press **Climate** on the card (nothing was saved from before: delete
       `cache\climate` in the data folder first). The card says "Downloading NASA's record: n of about 26 MB" with the figure
-      rising, then shows 2025 (the last complete year) in large type, "Difference from the 1951–1980 average", NASA's average for
-      the globe ("+2.1 °F (+1.2 °C) vs. 1951–1980 average" for 2025) and a small graph with a marker at that year. The year bar
-      replaces the time bar. **Today: … MB** has grown by about 26 MB.
-- [ ] **Climate colors and words:** white is the average, blue cooler, red warmer, **gray no data** (1880 has much more of it than 2025). The card says "NASA GISTEMP v4. Color spreads up to 1,200 km from each station." Pointing at the globe gives
-      for example "+2.3 °F (+1.3 °C) vs. 1951–1980 · 2025 · 52.0°N 3.0°W", and the legend's signs and °F figures follow ×1.8 only
-      (+4 °C is +7.2 °F). The squares are drawn as squares, not smoothed. Coastlines are dark.
-- [ ] **Climate years:** drag the slider to 1880, press −1 and +1, and **Play**: the years go by at about 4 a second (about 37
-      seconds from 1880), the graph's marker moves with them and Play stops at the last year, which is labeled "2026 so far
-      (Jan–Nov)" (hollow dot on the graph); Play from the last year starts again at 1880. Pointing while it plays gives the
-      reading of the year on the globe.
+      rising, then shows 2025 (the last complete year) in large type, "Difference from the 1951–1980 average", NASA's global
+      average ("+2.1 °F (+1.2 °C) vs. 1951–1980 average" for 2025) and a small graph with a marker at that year and a hollow
+      ring beside it, the same ring as at "2026 so far" below the graph. The year bar replaces the time bar. **Today: … MB**
+      has grown by about 26 MB.
+- [ ] **Climate colors and words:** white is the average, blue cooler, red warmer, **gray no data** (1880 has much more of it
+      than 2025). The card says "NASA GISTEMP v4. Color spreads up to 1,200 km from each station. Air over land and sea ice,
+      surface water over open sea. NASA may revise recent months." Pointing at the globe gives for example "+2.3 °F (+1.3 °C)
+      vs. 1951–1980 · 2025 · 52.0°N 3.0°W", and the legend's signs and °F figures follow ×1.8 only (+4 °C is +7.2 °F). The
+      squares are drawn as squares, not smoothed. Coastlines are dark.
+- [ ] **Climate, Play:** right after opening Climate (at 2025), press **Play** once: it starts at 1880, the years go by at
+      about 4 a second (about 37 seconds in all), the graph's marker moves with them and Play stops at the last year, which
+      is labeled "2026 so far (Jan–Nov)" (hollow ring on the graph). Pressed again there, it starts again at 1880. Paused at
+      an earlier year, such as 1950, it goes on from there.
+- [ ] **Climate, choosing years:** drag the slider, click the graph, press −1 and +1. In February to June, when the last year
+      has fewer than 6 months, the card says for that year "Only 1 month so far: single months swing more than whole years."
+      (with the right number), and the graph is a little lower to make room. Pointing while it plays gives the reading of the
+      year on the globe.
 - [ ] **Live events are hidden in Climate:** quakes, storms, alerts, lightning, labels and the Sun and Moon are not drawn or
       clickable, and a quake's details panel closes. The layer strip's buttons keep their settings. **Now** (or switching
       Temperature off) brings all of them back, and the time bar as you left it: still live, or paused at the same replay time.
@@ -150,8 +161,9 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       again at most once a day, and the maps are downloaded again only when NASA has published a new version.
 - [ ] **Climate offline:** unplug the network with maps saved: they still show, and the card says "Showing NASA's record from
       … Couldn't check for a newer one." only if the check was due. With nothing saved (delete `cache\climate`), the card
-      says "Couldn't download NASA's record." and **Try again** downloads it once the network is back. With the daily limit
-      reached and nothing saved, it says "Paused: daily download limit reached".
+      says "Couldn't download NASA's record. Still trying." and **Try again** downloads it once the network is back. With the
+      daily limit reached and nothing saved, it says "Paused: daily download limit reached"; with maps saved and a check due,
+      "Showing NASA's record from … Not checked today: daily download limit reached."
 - [ ] **About:** the Data and imagery list names NASA GISTEMP with "GISTEMP Team, … Dataset accessed YYYY-MM-DD at
       https://data.giss.nasa.gov/gistemp/." (the date the saved maps were last changed; no date until a download has been
       made), and Lenssen et al. 2024 with its DOI.

@@ -380,14 +380,24 @@ Checked 2026-12-15, also by the live test (`TemperatureLiveTests`, `Category=Net
   longitudes −179 to 179 (cell centers), monthly from January 1880 to November 2026.
 - Table of global means, used for the card's average and the graph (not worked out from our map):
   `https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv`, 13 KB.
+- What it is: air temperature over land and sea ice (GHCN v4) and the temperature of the water's surface over open sea (ERSST
+  v5), each as its difference from the 1951–1980 average. The two differences behave much alike, which is why NASA joins
+  them. Late reports and corrections change earlier months, so NASA may revise recent ones. See
+  https://data.giss.nasa.gov/gistemp/faq/.
 - A square's yearly value is the mean of its months and needs at least 9 of 12 (otherwise gray). The year in progress is the
   mean of the months so far and needs at least three quarters of them; it is always labeled ("2026 so far (Jan–Nov)").
   Live check: our 2025 map averages +1.199 °C over the globe (cosine-of-latitude weights), NASA's table says +1.190 °C
   (the test allows 0.02 °C).
-- Checking: the app asks at most once every 24 hours (counted from the last successful check), the table first, in full, then
-  the map with its saved ETag. Only a changed map file downloads again; if only the table changed, the saved maps stay and
-  the means are updated. Nothing is asked for while the Climate view is not open or the daily limit is reached; all bytes
-  count toward the limit. The first download is about 26 MB, shown on the card as "Downloading NASA's record: n of about 26 MB".
+- Checking: the app asks at most once every 24 hours (counted from the last check that got an answer), the table first, in
+  full, then, if the table can be read, the map with its saved ETag. Only a changed map file downloads again; if only the
+  table changed, the saved maps stay and the means are updated. Nothing new is asked for while the Climate view is not open
+  or the daily limit is reached; a map download that has begun is finished and kept (at most 60 minutes). All bytes count
+  toward the limit. The first download is about 26 MB, shown on the card as "Downloading NASA's record: n of about 26 MB".
+- A map file that cannot be used (it cannot be read, or has fewer complete years or an older newest month than the saved
+  record) is noted with its ETag in `climate_refused.txt`. Later checks send both ETags in one `If-None-Match` list, so that
+  file is never downloaded again, also after a restart; the ETag of the 304 answer says which of the two files NASA has.
+  Without an ETag the next download is a day later. With nothing saved, the app asks every hour while Climate is open, which
+  costs the 13 KB table. Another version of the app ignores the note, as it may be able to read the file.
 - Kept in `cache\climate\climate.bin` (about 6 MB): only the yearly maps computed from NASA's file, gzip, written under a
   temporary name and renamed; the time of the last check is in `climate_checked.txt`. The raw file is never kept. A damaged or
   unknown file is deleted and fetched again, never drawn. NASA recalculates the whole record each month, so a new file

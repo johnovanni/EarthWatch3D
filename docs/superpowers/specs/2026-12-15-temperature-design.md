@@ -109,6 +109,16 @@ Values beyond the ends take the end color; the reading still gives the true valu
 - The time bar comes back as you left it: still live, or paused at the same replay time.
 - The 2° squares (about 220 km) are drawn as squares, not smoothed, so the map doesn't promise detail it lacks. **(call)**
 
+**Added on 2026-12-15 after the Stage 2 review:**
+
+- Play pressed at the last complete year (where Climate opens) or later starts at 1880; at any earlier year it goes on from
+  there.
+- The map shows air temperature over land and sea ice, and the temperature of the water's surface over open sea. The card
+  says so: "Air over land and sea ice, surface water over open sea. NASA may revise recent months."
+- The graph's right end is labeled "2026 so far" while the last year is a part year, with the hollow ring that marks it.
+- For a year with fewer than 6 months the card adds, for example, "Only 1 month so far: single months swing more than whole
+  years."
+
 ### Data
 
 - NASA GISTEMP v4, the land and ocean file:
@@ -121,6 +131,13 @@ Values beyond the ends take the end color; the reading still gives the true valu
   file replaces every year.
 - If a check or download fails, keep showing the saved maps and say when they date from. With nothing saved yet, the card
   says the download failed and offers **Try again**.
+- **Added on 2026-12-15 after the Stage 2 review:** a map file that can't be used (unreadable or incomplete) is remembered by
+  its ETag, also after a restart, and not downloaded again; without an ETag, at most once a day. The table is read before the
+  map is asked for. With saved maps the card says "Showing NASA's record from 9 Dec 2026. NASA's newer file couldn't be used;
+  the app will look for another."; without, "NASA's file couldn't be read. The app will look for another." When the daily
+  limit puts a check off: "Not checked today: daily download limit reached." The dates on the card are local.
+- **Added on 2026-12-15 after the Stage 2 review:** a map download that has begun is finished and kept, also when Climate is
+  left or Temperature is switched off.
 
 ### Format (verified)
 
@@ -149,7 +166,10 @@ in 2025 were between 0.0 and +4.3 °C. Values beyond the ends take the end color
 - **Climate:** "Difference from the 1951–1980 average." NASA spreads each station's reading up to 1,200 km, so color does
   not mean there was a thermometer there. 82% of the globe has a full year of data in 1880, 94% in 1950, and 99% in each later
   year checked (1960, 1980, 2000 and 2025).
-- Recent months can be revised by NASA.
+- Recent months can be revised by NASA, as late reports and corrections come in.
+- **Added on 2026-12-15 after the Stage 2 review:** the map shows surface air temperature over land and sea ice, and
+  sea-surface water temperature over open sea. The differences of the two behave alike, which is why NASA joins them
+  (https://data.giss.nasa.gov/gistemp/faq/).
 - **About** credits NOAA/NCEP GFS and NASA as NASA asks: GISTEMP Team, 2026, with the date of access, and Lenssen et al.,
   2024, doi:10.1029/2023JD040179.
 - No text in the app explains causes or predicts the future.

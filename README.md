@@ -49,24 +49,31 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
   (about 150 MB for a whole week of replay), kept on disk for the 7 days. While it is on, clouds and night shading are
   hidden, so each color always means the same, and flashes, quakes and storms have a dark edge, so they show on every
   color.
-- **Temperature, Climate view** (NASA GISTEMP v4): the card's **Climate** button shows each year since 1880 as its
-  difference from the 1951–1980 average (the card says "Difference from the 1951–1980 average"). **White is the average,
-  blue is cooler, red is warmer, gray is no data.** The scale runs from −4 to +4 °C (−7.2 to +7.2 °F), and a difference is
-  shown with its sign and converted by ×1.8 only (+1.0 °C is +1.8 °F). The time bar is replaced by a year bar: a slider, step
-  buttons and **Play** (4 years a second, about 37 seconds from 1880 to now; from the last year it starts again at 1880). The
-  card shows the year in large type ("2025", or for the year in progress "2026 so far (Jan–Nov)"), NASA's own average for the
-  whole globe that year, and a small graph of it since 1880. Pointing at the globe gives for example "+2.3 °F (+1.3 °C) vs.
-  1951–1980 · 2025 · 52.0°N 3.0°W". The squares are 2° (about 220 km) and are drawn as squares. The colors are not
-  thermometer readings: NASA spreads each station's reading up to 1,200 km, so color does not mean there was a thermometer
-  there (82% of the globe has a full year of data in 1880, 94% in 1950 and 99% in each later year checked). NASA can revise
-  recent months. The app explains no causes and makes no predictions. **Live events are hidden in Climate** (quakes, storms,
-  alerts, lightning, labels, and the Sun and Moon); their buttons keep their settings, and everything comes back with **Now**
-  or when Temperature is switched off, with the time bar as you left it (still live, or at the same replay time). While
-  Climate is open, lightning stops downloading. The first time Climate is opened it downloads about 26 MB, with the progress
-  on the card; after that the app asks NASA at most once a day and downloads again only when NASA has published a new
-  version of the maps. Only the yearly maps are kept on disk (about 6 MB, in `cache\climate`), not NASA's file. If NASA
-  cannot be reached, the saved maps are shown with the date they are from; with none saved the card says so and offers
-  **Try again**.
+- **Temperature, Climate view** (NASA GISTEMP v4): the card's **Climate** button shows each year since 1880 as its difference
+  from the 1951–1980 average (the card says "Difference from the 1951–1980 average"). **White is the average, blue is cooler,
+  red is warmer, gray is no data.** The scale runs from −4 to +4 °C (−7.2 to +7.2 °F), and a difference is shown with its
+  sign and converted by ×1.8 only (+1.0 °C is +1.8 °F). The time bar is replaced by a year bar: a slider, step buttons and
+  **Play** (4 years a second, about 37 seconds from 1880 to now). Climate opens on the last complete year, and Play from
+  there or from the year in progress plays the whole record from 1880; from any earlier year it goes on from that year. The
+  card shows the year in large type ("2025", or for the year in progress "2026 so far (Jan–Nov)"), NASA's global average for
+  that year, and a small graph of it since 1880, where a hollow ring marks the year in progress ("2026 so far"). While that
+  year has fewer than 6 months, the card says that single months swing more than whole years. Pointing at the globe gives for
+  example "+2.3 °F (+1.3 °C) vs. 1951–1980 · 2025 · 52.0°N 3.0°W". The squares are 2° (about 220 km) and are drawn as
+  squares. The colors are not thermometer readings: NASA spreads each station's reading up to 1,200 km, so color does not
+  mean there was a thermometer there (82% of the globe has a full year of data in 1880, 94% in 1950 and 99% in each later
+  year checked). **On land and sea ice the map shows the air's temperature, on open sea the water's surface temperature.**
+  Their differences from average behave much alike, which is why NASA joins the two (see [NASA's questions and
+  answers](https://data.giss.nasa.gov/gistemp/faq/)). NASA may revise recent months, as late reports and corrections come in.
+  The app explains no causes and makes no predictions. **Live events are hidden in Climate** (quakes, storms, alerts,
+  lightning, labels, and the Sun and Moon); their buttons keep their settings, and everything comes back with **Now** or when
+  Temperature is switched off, with the time bar as you left it (still live, or at the same replay time). While Climate is
+  open, lightning stops downloading. The first time Climate is opened it downloads about 26 MB, with the progress on the
+  card; after that the app asks NASA at most once a day and downloads again only when NASA has published a new version of the
+  maps. A download of the maps that has begun is finished and kept, also when you leave Climate, switch Temperature off or
+  reach the daily limit on the way. Only the yearly maps are kept on disk (about 6 MB, in `cache\climate`), not NASA's file.
+  If NASA cannot be reached, NASA's newer file cannot be used, or the daily limit put the check off, the saved maps are shown
+  and the card says why and from which date they are. A file that cannot be used is not downloaded again; the app waits for
+  another. With no maps saved, the card says what is wrong, and after a failed download offers **Try again**.
 - **Data use:** the status bar shows how much has been downloaded today ("Today: 123 MB"). Settings can set a daily
   limit; when it is reached, lightning and temperature (Now and Climate) pause and the status bar says so, and the other layers carry on.
 - **Settings** (gear button): the daily limit, km or miles, and your free EUMETSAT key and secret for MTG lightning. The

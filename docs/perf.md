@@ -287,6 +287,9 @@ Both are well under the 250 ms target. One run of the test on one laptop, with o
 Task 5 differed by up to 2× from run to run. Reading the saved record the first time Climate is opened (about 30 ms, off the UI
 thread) is not included.
 
+Memory, calculated and not measured: the record stays in memory once it has been read, 147 years of 180×90 values of 4 bytes, about
+9.5 MB.
+
 ## Temperature plan, Stage 1 fixes: dark edges with 25,000 flashes
 
 Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `LightningEdgePerfTests` turns a globe
