@@ -95,7 +95,7 @@ public static class GdacsReader
                     }
                     else if (cls == "Poly_Cones")
                     {
-                        foreach (var poly in coords.EnumerateArray()) cone.AddRange(DateLine.SplitPolygon(Rings(poly)));
+                        foreach (var poly in Polygons(g, coords)) cone.AddRange(DateLine.SplitPolygon(Rings(poly)));
                     }
                     else if (cls is "Poly_Green" or "Poly_Orange" or "Poly_Red")
                     {
@@ -103,8 +103,7 @@ public static class GdacsReader
                         if (!label.EndsWith("km/h", StringComparison.Ordinal)) continue;
                         if (!double.TryParse(label[..^4], NumberStyles.Float, CultureInfo.InvariantCulture, out var kmh))
                         { log.Warn($"GDACS: wind band label '{label}' not understood; skipped"); continue; }
-                        var isMulti = Str(g, "type") == "MultiPolygon";
-                        foreach (var poly in isMulti ? coords.EnumerateArray().ToList() : [coords])
+                        foreach (var poly in Polygons(g, coords))
                             foreach (var piece in DateLine.SplitPolygon(Rings(poly))) winds.Add(new WindArea(kmh, piece));
                     }
                     else if (cls.StartsWith("Point_Polygon_Point_", StringComparison.Ordinal))
@@ -184,6 +183,13 @@ public static class GdacsReader
         }
         return r;
     }
+
+    /// <summary>
+    /// The polygons of a geometry. GDACS sends an area in several pieces as a MultiPolygon and one in a single piece as a plain
+    /// Polygon, for wind bands and for the forecast cone alike (EW-004).
+    /// </summary>
+    private static List<JsonElement> Polygons(JsonElement geometry, JsonElement coordinates) =>
+        Str(geometry, "type") == "MultiPolygon" ? [.. coordinates.EnumerateArray()] : [coordinates];
 
     private static List<IReadOnlyList<(double Lon, double Lat)>> Rings(JsonElement polygon)
     {
