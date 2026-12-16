@@ -227,3 +227,38 @@ temperature as its own layer, wind, rain, and a °F/°C setting.
 
 Card and year bar styling, exact placement, the button's icon, class layout, cache file formats, and how the dark boundary
 lines are made.
+
+## 14. Decisions made while building
+
+Made by R. Claude on 2026-12-15 so the work could continue, for the owner to check. Each can be changed.
+
+| # | Decision | Cost if wrong |
+|---|---|---|
+| R-1 | Every step committed on local branches (`temperature`; GlobeCore `feed-range`); nothing pushed | Branches to delete |
+| R-2 | The app, not the feed, creates the second download client with the long time limit | A few lines move |
+| R-3 | Clouds, dark lines and night shading follow the Temperature button, even before a map has arrived | A plain bright globe while the first map loads |
+| R-4 | Built in place, without a separate copy of the repository | None |
+| R-5 | Only the hour shown decides whether a download run failed; an hour fetched ahead may fail quietly (logged) | One condition |
+| R-6 | Saved hourly maps are read from disk one at a time | A few milliseconds |
+| R-7 | The card sits at the lower left, right of the layer strip | One margin |
+| R-8 | Turning Temperature on fetches at once | One call |
+| R-9 | In fast replay a late map is shown if it is nearer the wanted hour than the one on the globe; the card names its hour | One condition |
+| R-10 | Storm and quake labels get a dark plate while Temperature is on | A style change |
+| R-11 | Up to 200 hourly maps in one run, so a week's replay isn't interrupted | One number |
+| R-12 | While playing, the next 10 seconds of replay are fetched ahead (10 hours at 3600×) | Up to 9 MB not watched |
+| R-13, R-15, R-22, R-26, R-28 | Small review findings were fixed at once instead of being left for later; the graph stays in °F only | Larger changes to review |
+| R-14 | Stage 1 and Stage 2 each got their own full review | One extra review |
+| R-16 | A missing map says "Still trying." | One sentence |
+| R-17 | US alert areas still tint the colors and answer the pointer first: **for the owner to decide** | A small change |
+| R-18, R-23 | Climate was started before the owner had answered about Now | Small rework of the card |
+| R-19 | A path with a user name was removed from an unpublished commit by rewriting that commit | A changed commit id |
+| R-20 | If NASA's table lacks a month the maps have, no global average is shown for that year | A missing number for a few days |
+| R-21 | Only a change of NASA's map file causes the 26 MB download; a change of the small table updates just the averages | One branch |
+| R-24 | The Climate dot is green while Climate is open and NASA was asked within a day | One value |
+| R-25 | The Now and Climate buttons move when the view changes, because the cards differ in height: **for the owner to decide** | A layout change |
+| R-27 | "NASA may revise recent months" is on the card; the coverage percentages are in the README | One line |
+
+**Known and left:** the Sun and Moon arrows are faint on bright colors (**for the owner to decide**); below a window of
+about 1010 × 625 the Climate card can be cut off; if NASA's small table is unreadable and nothing is saved, the next try
+is an hour later or on reopening Climate; a connection that dies silently can show "Downloading" for up to an hour; the
+Climate dot's tooltip gives its date in UTC; after a refused NASA file the averages stay from the saved edition too.
