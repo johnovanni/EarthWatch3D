@@ -23,6 +23,7 @@ using Path = System.IO.Path;
 namespace EarthWatch3D.Tests;
 
 /// <summary>The card, the year bar and the graph in Climate, in the real window's content (never shown) at its default size.</summary>
+[Collection(ViewTests.Name)]
 public class ClimateCardTests
 {
     private const string CheckFailed = "Showing NASA's record from 9 Dec 2026. Couldn't check for a newer one.";
@@ -33,12 +34,12 @@ public class ClimateCardTests
         public Rect Bounds(FrameworkElement e) => e.TransformToAncestor(Root).TransformBounds(new Rect(e.RenderSize));
 
         /// <summary>Lays out the inside of a 1100 x 720 window. Twice: the strip's size moves the card.</summary>
-        public void Layout()
+        public void Layout(double width = 1084, double height = 681)
         {
             for (int i = 0; i < 2; i++)
             {
-                Root.Measure(new Size(1084, 681));
-                Root.Arrange(new Rect(0, 0, 1084, 681));
+                Root.Measure(new Size(width, height));
+                Root.Arrange(new Rect(0, 0, width, height));
                 Root.UpdateLayout();
             }
         }
@@ -108,6 +109,51 @@ public class ClimateCardTests
         w.Layout();
         Assert.True(Shown(timeBar, w.Root) && Shown(sunMoon, w.Root) && !Shown(yearBar, w.Root) && !Shown(card, w.Root));
     });
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void EverythingStillFitsInTheSmallestWindow(bool expanded) => Sta.Run(() =>
+    {
+        // The inside is smaller by Windows' frame and title bar, as 1100 x 720 is 1084 x 681 inside.
+        double width = MainWindow.SmallestWidth - 16, height = MainWindow.SmallestHeight - 39;
+        var w = NewWindow(ClimateTestRecords.Full, expanded);
+        w.Vm.Layers.ShowTemperature = true;
+        w.Vm.Temperature.ShowsClimate = true;
+        w.Vm.Temperature.SelectedYear = 2026;
+        w.Vm.Temperature.ClimateMessage = CheckFailed;
+        w.Vm.Status.DownloadText = "Today: 1.23 GB (limit reached)";
+        w.Layout(width, height);
+        var (card, bar, strip) = (w.Find("TemperatureCard"), (YearBar)w.Find("YearBar"), w.Find("Strip"));
+        Rect area = w.Bounds(card), row = w.Bounds(bar);
+        Assert.True(area.Top >= 0 && area.Height >= card.DesiredSize.Height - card.Margin.Top - card.Margin.Bottom - 0.5 && area.Bottom <= row.Top,
+            $"the card is at {area}, the bar at {row}");
+        Assert.Equal((height, width), (row.Bottom, row.Width));
+        Assert.False(area.IntersectsWith(w.Bounds(strip)));
+        Assert.True(w.Bounds(strip).Bottom <= row.Top);
+        foreach (var t in Texts(card))
+            Assert.True(w.Bounds(t).Top >= area.Top && w.Bounds(t).Bottom <= area.Bottom && t.DesiredSize.Height <= t.RenderSize.Height + t.Margin.Top + t.Margin.Bottom + 0.5, $"'{t.Text}' is cut off");
+        Assert.All(Texts(bar), t => Assert.True(row.Contains(w.Bounds(t)), $"'{t.Text}' is at {w.Bounds(t)}"));
+        Assert.True(((Slider)bar.FindName("YearSlider")).ActualWidth >= 80);
+
+        w.Vm.Temperature.ShowsNow = true;   // the time bar too
+        w.Layout(width, height);
+        var timeBar = (TimeBar)w.Find("Bar");
+        Assert.All(Texts(timeBar), t => Assert.True(row.Contains(w.Bounds(t)), $"'{t.Text}' is at {w.Bounds(t)}"));
+        double timeSlider = ((Slider)timeBar.FindName("TimeSlider")).ActualWidth;
+        Assert.True(timeSlider >= 80, $"the time slider is {timeSlider}");
+    });
+
+    [Fact]
+    public void TheWindowHasThatSmallestSizeUnlessTheScreenIsSmaller()
+    {
+        Assert.Equal(new Size(MainWindow.SmallestWidth, MainWindow.SmallestHeight), MainWindow.SmallestSize(new Size(1920, 1040)));
+        Assert.Equal(new Size(900, 480), MainWindow.SmallestSize(new Size(900, 480)));   // a small screen with large text
+        Sta.Run(() =>
+        {
+            var window = Window.GetWindow(NewWindow(null).Root)!;
+            var area = SystemParameters.WorkArea;
+            Assert.Equal(MainWindow.SmallestSize(area.Size), new Size(window.MinWidth, window.MinHeight));
+        });
+    }
 
     [Fact]
     public void BothBarsShowTheSameDotsAndDownloadText() => Sta.Run(() =>
@@ -339,6 +385,24 @@ public class ClimateCardTests
         Assert.Equal((1917, false), (vm.SelectedYear, vm.IsPlayingYears));
         vm.SelectedYear = 1950;
         Assert.Equal(1950, graph.SelectedYear);
+    });
+
+    [Fact]
+    public void AtTheFirstYearShownBothTheDotAndThePartYearsRingAreSeen() => Sta.Run(() =>
+    {
+        var vm = FullRecord();   // 2025, beside 2026
+        var graph = NewGraph(vm);
+        Point ring = graph.Place(vm.GraphPoints[^1]), dot = graph.Place(vm.GraphPoints[^2]);
+        // All the way round, the ring is light blue, not the dot's white.
+        for (int a = 0; a < 360; a += 30)
+        {
+            var at = ring + ClimateGraph.PartYearRadius * new Vector(Math.Cos(a * Math.PI / 180), Math.Sin(a * Math.PI / 180));
+            var (r, g, b) = PixelAt(graph, at);
+            Assert.True(b > 120 && b - r > 30, $"{a}°: {r},{g},{b}");
+        }
+        Assert.Equal((255, 255, 255), PixelAt(graph, dot + 2.5 * Unit(dot - ring)));
+
+        static Vector Unit(Vector v) { v.Normalize(); return v; }
     });
 
     [Fact]

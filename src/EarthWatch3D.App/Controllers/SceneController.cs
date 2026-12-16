@@ -72,6 +72,7 @@ public sealed class SceneController
     private IImageLayer? _readingOf;   // the temperature image the open hover tip was last checked against
     private CloudImage? _cloudImage;   // the newest daily image received, kept until the clouds layer exists
     private bool _closed, _adjustingCamera;
+    private bool _inClimate;   // the view the layers are set for
 
     /// <param name="overlay">The canvas over the viewport for the Sun/Moon icons and edge arrows and the event labels.</param>
     /// <param name="card">The Sun &amp; Moon card, which the edge arrows keep clear of. It and <paramref name="overlay"/> must share a parent.</param>
@@ -113,7 +114,7 @@ public sealed class SceneController
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
         _labels = new EventLabelsOverlayLayer(_events, overlay);
         SetOverTemperature(vm.Temperature.IsOn);
-        ShowLiveLayers(!vm.Temperature.IsClimate);
+        SwitchView();   // the layers start shown, as in Now
 
         _window.Loaded += OnLoaded;
         _window.Closed += OnClosed;
@@ -294,17 +295,29 @@ public sealed class SceneController
     // White clouds would look like a temperature.
     private bool CloudsShown => _vm.Layers.ShowClouds && !_vm.Temperature.IsOn;
 
-    private void DrawTemperatureMap(TemperatureLayer layer)
+    private void DrawTemperatureMap(TemperatureLayer layer, bool compose = true)
     {
         if (_vm.Temperature.IsClimate)
         {
             // As squares: the 2° map must not promise detail it does not have.
             if (_vm.Temperature.ShownYear is { } year)
-                layer.Show(year.Map, ColorScale.Climate, smooth: false, (value, place) => TemperatureViewModel.ClimateReading(value, year, place));
-            else layer.Clear();
+                layer.Show(year.Map, ColorScale.Climate, smooth: false, (value, place) => TemperatureViewModel.ClimateReading(value, year, place), compose);
+            else layer.Clear(compose);
         }
-        else if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading);
-        else layer.Clear();
+        else if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading, compose);
+        else layer.Clear(compose);
+    }
+
+    // Between Now and Climate the map and the alert areas change together. The host may compose as soon as a layer is shown or
+    // hidden, so the map is put in place first, without a compose of its own: no image then mixes the two views.
+    private void SwitchView()
+    {
+        if (_inClimate == _vm.Temperature.IsClimate) return;
+        _inClimate = !_inClimate;
+        if (_temperature is not null) DrawTemperatureMap(_temperature, compose: false);
+        ShowLiveLayers(!_inClimate);
+        _host?.RecomposeIfStale();   // now, if the host put off what showing or hiding the areas asked for
+        RefreshHoverTip();           // it may be an event's
     }
 
     // Today's events, lightning, Sun and Moon do not belong on the map of another year. Hidden layers cannot be picked, and the
@@ -342,7 +355,7 @@ public sealed class SceneController
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) SetOverTemperature(_vm.Temperature.IsOn);   // layers made with the controller
-        if (e.PropertyName == nameof(TemperatureViewModel.IsClimate)) ShowLiveLayers(!_vm.Temperature.IsClimate);
+        if (e.PropertyName == nameof(TemperatureViewModel.IsClimate)) SwitchView();
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
@@ -359,10 +372,6 @@ public sealed class SceneController
             case nameof(TemperatureViewModel.Map) when !_vm.Temperature.IsClimate:
             case nameof(TemperatureViewModel.ShownYear) when _vm.Temperature.IsClimate:
                 DrawTemperatureMap(_temperature);
-                break;
-            case nameof(TemperatureViewModel.IsClimate):
-                DrawTemperatureMap(_temperature);
-                RefreshHoverTip();   // it may be an event's
                 break;
             case nameof(DisplayOptionsViewModel.NightStrength) or nameof(DisplayOptionsViewModel.ShowTerminator):
                 _host.RequestRecompose();   // throttled: the night-shade slider changes it many times a second

@@ -33,23 +33,24 @@ public sealed class TemperatureLayer(int width, int height) : ImageLayer(LayerId
     /// <summary>The image on the globe now, or null: it follows <see cref="Current"/> once that has been composed.</summary>
     public IImageLayer? Displayed => _displayed?.Image;
 
-    /// <summary>Draws <paramref name="grid"/> in place of what was drawn before, and composes at once.</summary>
+    /// <summary>Draws <paramref name="grid"/> in place of what was drawn before, and composes at once (unless <paramref name="compose"/> is false).</summary>
     /// <param name="smooth">True for values between the grid points, false for squares; the reading follows it too.</param>
     /// <param name="hoverText">The tooltip for a value (NaN where the grid has no data) and its place.</param>
-    public void Show(ScalarGrid grid, ColorScale scale, bool smooth, Func<double, GeoPosition, string> hoverText)
+    /// <param name="compose">False when other layers change with it: the caller composes once they all have.</param>
+    public void Show(ScalarGrid grid, ColorScale scale, bool smooth, Func<double, GeoPosition, string> hoverText, bool compose = true)
     {
         ArgumentNullException.ThrowIfNull(hoverText);
         _shown = new Shown(grid, smooth, hoverText, new ScalarGridImageLayer(grid, scale, smooth, width, height, Order));
         _recent.Add(_shown);
-        InvalidateNow();
+        if (compose) InvalidateNow();
     }
 
-    /// <summary>Removes what is drawn (the globe then shows its own colors), and composes at once.</summary>
-    public void Clear()
+    /// <summary>Removes what is drawn (the globe then shows its own colors), and composes at once unless <paramref name="compose"/> is false.</summary>
+    public void Clear(bool compose = true)
     {
         if (_shown is null) return;
         _shown = null;
-        InvalidateNow();
+        if (compose) InvalidateNow();
     }
 
     protected override void OnComposeDisplayed(IImageLayer? used, bool composed)

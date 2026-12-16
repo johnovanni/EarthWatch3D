@@ -19,6 +19,8 @@ public sealed class ClimateController
     public const string UnreadableMessage = "Couldn't open the saved record. Trying again.";
     /// <summary>The size of NASA's map file. The client does not report the length NASA announces, so it is "about" this.</summary>
     public const int DownloadMb = 26;
+    /// <summary>A saved file that could not be opened is tried again at every so many ticks (seconds).</summary>
+    private const int TicksBetweenReads = 5;
     private static readonly TimeSpan PollEvery = TimeSpan.FromMilliseconds(500), PlayEvery = TimeSpan.FromMilliseconds(50);
 
     private readonly TemperatureViewModel _temperature;
@@ -33,6 +35,7 @@ public sealed class ClimateController
 
     private volatile bool _wanted;   // read by the feed on its own thread
     private bool _unreadable;        // the last read found a file it could not open
+    private int _ticksSinceRead;     // since then
     private bool _failed;            // the feed's last run failed, and the next has not received anything yet
     private long? _bytesOfLastRun;   // what the feed's count stood at when its last run ended; null once a new run has changed it
 
@@ -120,7 +123,10 @@ public sealed class ClimateController
         if (!_wanted) return;
         if (!_temperature.HasRecord && !IsReading)
         {
-            if (_unreadable) Read();
+            if (_unreadable)
+            {
+                if (++_ticksSinceRead >= TicksBetweenReads) Read();
+            }
             // Nothing is shown and nothing has failed, so the feed must be at work. This starts it when the limit has been
             // lifted, or if it was last asked just before the view was opened again. After a failure its growing wait is left alone.
             else if (!_failed && !_limitReached()) _runFeedSoon();
@@ -137,6 +143,7 @@ public sealed class ClimateController
     private async Task ReadAsync()
     {
         IsReading = true;
+        _ticksSinceRead = 0;
         ClimateRecord? record = null;
         try
         {
@@ -145,7 +152,7 @@ public sealed class ClimateController
         }
         catch (Exception ex)
         {
-            _log.Warn("The saved climate record could not be read", ex);
+            if (!_unreadable) _log.Warn("The saved climate record could not be read; trying again every few seconds", ex);
             _unreadable = true;
         }
         IsReading = false;

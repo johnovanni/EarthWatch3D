@@ -178,9 +178,27 @@ public sealed class ClimateFeedTests : IDisposable
         await Run();
         _handler.Requests.Clear();
         _clock.UtcNow = _clock.UtcNow.AddHours(23).AddMinutes(59);
-        Assert.Equal(FeedRunResult.Skipped, await Run());
+        Assert.Equal(FeedRunResult.Ok, await Run());   // up to date: a green dot, with the note below
         Assert.Empty(_handler.Requests);
         Assert.Single(_ready);
+        Assert.Equal("NASA GISTEMP to Nov 2026, checked 15 Dec 2026", _feed.StatusNote);
+        _wanted = false;
+        Assert.Equal(FeedRunResult.Skipped, await Run());   // the Climate view is closed
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task AHeldFileIsLoggedOnceUntilItCanBeReadAgain()
+    {
+        await Run();
+        _log.Warnings.Clear();
+        for (int i = 0; i < 2; i++)
+        {
+            using (new FileStream(DataFile, FileMode.Open, FileAccess.Read, FileShare.None))
+                for (int n = 0; n < 3; n++) Assert.Throws<IOException>(() => _store.LoadWithETags());
+            Assert.Equal(i + 1, _log.Warnings.Count);
+            Assert.NotNull(_store.Load());
+        }
     }
 
     [Fact]
@@ -189,7 +207,7 @@ public sealed class ClimateFeedTests : IDisposable
         await Run();
         var feed = new ClimateFeed(_http, new ClimateStore(Path.Combine(_dir, "climate"), _log), _clock, () => true, () => false, _log);
         _handler.Requests.Clear();
-        Assert.Equal(FeedRunResult.Skipped, await feed.RunOnceAsync(CancellationToken.None));
+        Assert.Equal(FeedRunResult.Ok, await feed.RunOnceAsync(CancellationToken.None));
         Assert.Empty(_handler.Requests);
         Assert.Equal("NASA GISTEMP to Nov 2026, checked 15 Dec 2026", feed.StatusNote);
     }
@@ -509,7 +527,7 @@ public sealed class ClimateFeedTests : IDisposable
 
         _handler.Requests.Clear();
         _clock.UtcNow = _clock.UtcNow.AddHours(2);
-        Assert.Equal(FeedRunResult.Skipped, await Run());
+        Assert.Equal(FeedRunResult.Attention, await Run());   // still so: not a green dot beside "looks incomplete"
         Assert.Empty(_handler.Requests);
     }
 

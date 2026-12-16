@@ -9,19 +9,23 @@ namespace EarthWatch3D.App.Views;
 
 /// <summary>
 /// The small graph on the Climate card: the global average of every year as a line, in °F from the 1951–1980 average (the
-/// brighter line at 0). The year shown has a white dot, with its value above; the year in progress is hollow. Clicking or
+/// brighter line at 0). The year shown has a white dot, with its value above; the year in progress is a
+/// hollow ring, drawn over the dot where they meet. Clicking or
 /// dragging chooses a year.
 /// </summary>
 public sealed class ClimateGraph : FrameworkElement
 {
     private const double Left = 46, Right = 12, Top = 24, Bottom = 20;   // room for the °F, the half dot, the value and the years
     private const double LabelSize = 13, ValueSize = 15;
+    /// <summary>The ring of the year in progress. Two neighboring years are only 2 px apart, so it and the dot are small.</summary>
+    internal const double PartYearRadius = 3.25;
+    private const double DotRadius = 5;
 
     private static readonly Typeface Face = new("Segoe UI"), Bold = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Brush TextBrush = Frozen(0xFF, 0xC8, 0xCD, 0xD8), Card = Frozen(0xFF, 0x10, 0x16, 0x24);
     private static readonly Pen Line = Frozen(Frozen(0xFF, 0x8F, 0xC1, 0xEA), 2), Zero = Frozen(Frozen(0xFF, 0xA8, 0xB0, 0xC0), 1),
         Grid = Frozen(Frozen(0xFF, 0x33, 0x3B, 0x4E), 1), Guide = Frozen(Frozen(0xFF, 0x77, 0x81, 0x96), 1),
-        Ring = Frozen(Card, 2), SelectedRing = Frozen(Brushes.White, 2.5);
+        PartYear = Frozen(Line.Brush, 1.75), Ring = Frozen(Card, 2), SelectedRing = Frozen(Brushes.White, 2.5);
 
     public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(nameof(Points), typeof(IReadOnlyList<ClimatePoint>), typeof(ClimateGraph),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -115,11 +119,11 @@ public sealed class ClimateGraph : FrameworkElement
         }
         line.Freeze();
         dc.DrawGeometry(null, Line, line);
-        if (points[^1].IsPartial) dc.DrawEllipse(Card, Line, At(points[^1]), 4, 4);
+        if (selected is { IsPartial: false }) dc.DrawEllipse(Brushes.White, Ring, At(selected), DotRadius, DotRadius);
+        if (selected is { IsPartial: true }) dc.DrawEllipse(Card, SelectedRing, At(selected), 5.5, 5.5);
+        else if (points[^1].IsPartial) dc.DrawEllipse(Card, PartYear, At(points[^1]), PartYearRadius, PartYearRadius);
 
         if (selected is null) return;
-        if (selected.IsPartial) dc.DrawEllipse(Card, SelectedRing, At(selected), 5.5, 5.5);
-        else dc.DrawEllipse(Brushes.White, Ring, At(selected), 6, 6);
         string difference = TemperatureText.Difference(selected.Celsius);
         var value = Text(difference[..difference.IndexOf(" (", StringComparison.Ordinal)], Bold, ValueSize, Brushes.White);
         dc.DrawText(value, new Point(Math.Clamp(X(selected.Year) - value.Width / 2, Left, ActualWidth - value.Width), 0));

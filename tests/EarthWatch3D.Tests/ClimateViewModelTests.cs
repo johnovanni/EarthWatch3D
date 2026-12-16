@@ -58,6 +58,40 @@ public class ClimateViewModelTests
     }
 
     [Fact]
+    public void UntilAYearIsChosenANewRecordShowsItsLastCompleteYear()
+    {
+        foreach (var choose in new Action<TemperatureViewModel>?[]
+                 {
+                     null, vm => vm.StepYearCommand.Execute(1), vm => vm.SelectedYear = 2010,
+                     vm => { vm.PlayYearsCommand.Execute(null); vm.PlayYearsCommand.Execute(null); },
+                 })
+        {
+            var vm = InClimate(ClimateTestRecords.UpTo(2020));
+            vm.View = TemperatureView.Now;             // opening and closing chooses nothing
+            vm.View = TemperatureView.Climate;
+            choose?.Invoke(vm);
+            int before = vm.SelectedYear;
+            vm.Record = ClimateTestRecords.Full;
+            Assert.Equal(choose is null ? 2025 : before, vm.SelectedYear);
+        }
+    }
+
+    [Fact]
+    public void ANewLastYearThatArrivesDuringPlayIsPlayedToo()
+    {
+        var vm = InClimate(ClimateTestRecords.UpTo(2024));
+        vm.SelectedYear = 2020;
+        vm.PlayYearsCommand.Execute(null);
+        Years(vm, 2.5);
+        vm.Record = ClimateTestRecords.Full;
+        Assert.Equal((true, 2022), (vm.IsPlayingYears, vm.SelectedYear));
+        Years(vm, 2);
+        Assert.Equal((true, 2024), (vm.IsPlayingYears, vm.SelectedYear));   // the old last year
+        Years(vm, 2);
+        Assert.Equal((false, 2026), (vm.IsPlayingYears, vm.SelectedYear));
+    }
+
+    [Fact]
     public void SwitchingOffAndOnOpensNow()
     {
         var vm = InClimate();

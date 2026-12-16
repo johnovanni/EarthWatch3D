@@ -11,12 +11,52 @@ namespace EarthWatch3D.Tests;
 /// <summary>When NASA's record is read, fetched and shown, and what the card says meanwhile.</summary>
 public class ClimateControllerTests
 {
+    /// <summary>Feed, store, scheduler and controller as App wires them, with NASA's two files served by a test handler.</summary>
+    private sealed class Wired : IDisposable
+    {
+        private readonly string _dir = Path.Combine(Path.GetTempPath(), "ew3d-climateview-" + Guid.NewGuid().ToString("N"));
+        private readonly FeedHttp _http;
+        public EtagHandler Handler { get; } = new();
+        public MainViewModel Vm { get; }
+        public ClimateController Controller { get; }
+        public FeedScheduler Scheduler { get; }
+        public List<FeedStatus> Statuses { get; } = [];
+
+        public Wired()
+        {
+            Handler.Serve(ClimateFeed.MapUrl, File.ReadAllBytes(ClimateTestRecords.Sample("gistemp_sample.nc.gz")), "\"m\"");
+            Handler.Serve(ClimateFeed.TableUrl, File.ReadAllBytes(ClimateTestRecords.Sample("gistemp_global.csv")), "\"t\"");
+            var clock = new TestClock(new DateTime(2026, 12, 15, 19, 0, 0, DateTimeKind.Utc));
+            var log = new RecordingLog();
+            Vm = new MainViewModel(clock, new FakeSettingsStore());
+            Vm.Layers.ShowTemperature = true;
+            var ui = Dispatcher.CurrentDispatcher;
+            _http = new FeedHttp(AppInfo.UserAgent, Handler);
+            var store = new ClimateStore(_dir, log);
+            ClimateFeed? feed = null;
+            FeedScheduler? scheduler = null;
+            Controller = new ClimateController(Vm, () => store.LoadWithETags().Record, () => scheduler?.RunSoon(ClimateFeed.FeedName), () => false,
+                () => feed?.DownloadedBytes ?? 0, log);
+            feed = new ClimateFeed(_http, store, clock, () => Controller.Wanted, () => false, log);
+            feed.RecordReady += (_, r) => ui.BeginInvoke(() => Controller.OnRecordReady(r));
+            Scheduler = scheduler = new FeedScheduler([feed], clock, log, "idle");
+            scheduler.StatusChanged += (_, s) => ui.BeginInvoke(() => { Statuses.Add(s); Controller.OnFeedStatus(s); });
+        }
+
+        public void Dispose()
+        {
+            _http.Dispose();
+            try { Directory.Delete(_dir, true); } catch (IOException) { }
+        }
+    }
+
     private const string Failed = "Couldn't download NASA's record.", Paused = "Paused: daily download limit reached";
     private static string Downloading(int mb) => $"Downloading NASA's record: {mb} of about 26 MB";
 
     private sealed class Rig
     {
         private readonly int _ui = Environment.CurrentManagedThreadId;
+        private readonly RecordingLog _log = new();
         private volatile ClimateRecord? _saved;
         private int _reads, _readsOnUi;
 
@@ -24,6 +64,7 @@ public class ClimateControllerTests
         public MainViewModel Vm { get; }
         public TemperatureViewModel T => Vm.Temperature;
         public ClimateController Controller { get; }
+        public IReadOnlyList<string> Warnings => _log.Warnings;
         public bool Unreadable { get; set; }
         public TaskCompletionSource? Hold { get; set; }
         public int Reads => Volatile.Read(ref _reads);
@@ -37,7 +78,7 @@ public class ClimateControllerTests
             _saved = saved;
             Vm = new MainViewModel(Clock, new FakeSettingsStore());
             Vm.Layers.ShowTemperature = true;
-            Controller = new ClimateController(Vm, Read, () => FeedRuns++, () => LimitReached, () => Bytes, new RecordingLog());
+            Controller = new ClimateController(Vm, Read, () => FeedRuns++, () => LimitReached, () => Bytes, _log);
         }
 
         private ClimateRecord? Read()
@@ -201,14 +242,19 @@ public class ClimateControllerTests
     {
         var rig = new Rig(ClimateTestRecords.Full) { Unreadable = true };
         await rig.Open();
-        Assert.Equal("Couldn't open the saved record. Trying again.", rig.T.ClimateMessage);
-        rig.Tick();
-        await rig.Settled();
-        Assert.False(rig.T.HasRecord);
+        const string Trying = "Couldn't open the saved record. Trying again.";
+        Assert.Equal(Trying, rig.T.ClimateMessage);
+        for (int i = 0; i < 10; i++)
+        {
+            rig.Tick();
+            Assert.Equal(Trying, rig.T.ClimateMessage);
+            await rig.Settled();
+        }
+        Assert.Equal(3, rig.Reads);      // every five seconds
+        Assert.Single(rig.Warnings);     // and said once
         rig.Unreadable = false;
-        rig.Tick();
-        await rig.Settled();
-        Assert.Equal((null, true), (rig.T.ClimateMessage, rig.T.HasRecord));
+        for (int i = 0; i < 5; i++) { rig.Tick(); await rig.Settled(); }
+        Assert.Equal((null, true, 4), (rig.T.ClimateMessage, rig.T.HasRecord, rig.Reads));
     });
 
     [Fact]
@@ -247,46 +293,49 @@ public class ClimateControllerTests
     [Fact]
     public void FeedStoreAndControllerTogetherWithTheRealScheduler() => StaAsync.Run(async () =>
     {
-        // As App wires them, with NASA's two files served by a test handler.
-        string dir = Path.Combine(Path.GetTempPath(), "ew3d-climateview-" + Guid.NewGuid().ToString("N"));
-        var handler = new EtagHandler();
-        handler.Serve(ClimateFeed.MapUrl, File.ReadAllBytes(ClimateTestRecords.Sample("gistemp_sample.nc.gz")), "\"m\"");
-        handler.Serve(ClimateFeed.TableUrl, File.ReadAllBytes(ClimateTestRecords.Sample("gistemp_global.csv")), "\"t\"");
-        var clock = new TestClock(new DateTime(2026, 12, 15, 19, 0, 0, DateTimeKind.Utc));
-        var log = new RecordingLog();
-        var vm = new MainViewModel(clock, new FakeSettingsStore());
-        vm.Layers.ShowTemperature = true;
-        var ui = Dispatcher.CurrentDispatcher;
-        try
-        {
-            using var http = new FeedHttp(AppInfo.UserAgent, handler);
-            var store = new ClimateStore(dir, log);
-            ClimateFeed? feed = null;
-            FeedScheduler? scheduler = null;
-            var controller = new ClimateController(vm, () => store.LoadWithETags().Record, () => scheduler?.RunSoon(ClimateFeed.FeedName), () => false,
-                () => feed?.DownloadedBytes ?? 0, log);
-            feed = new ClimateFeed(http, store, clock, () => controller.Wanted, () => false, log);
-            feed.RecordReady += (_, r) => ui.BeginInvoke(() => controller.OnRecordReady(r));
-            scheduler = new FeedScheduler([feed], clock, log, "idle");
-            var states = new List<FeedState>();
-            scheduler.StatusChanged += (_, s) => ui.BeginInvoke(() => { states.Add(s.State); controller.OnFeedStatus(s); });
-            await scheduler.TickAsync(default);
-            Assert.Empty(handler.Requests);        // in Now nothing is asked
+        using var w = new Wired();
+        var t = w.Vm.Temperature;
+        await w.Scheduler.TickAsync(default);
+        Assert.Empty(w.Handler.Requests);        // in Now nothing is asked
 
-            vm.Temperature.View = TemperatureView.Climate;
-            await StaAsync.WaitUntil(() => !controller.IsReading);
-            await scheduler.TickAsync(default);
-            await StaAsync.WaitUntil(() => vm.Temperature.HasRecord && states.LastOrDefault() == FeedState.Ok);
-            Assert.Equal((2, 2025, null), (handler.Requests.Count, vm.Temperature.SelectedYear, vm.Temperature.ClimateMessage));
+        t.View = TemperatureView.Climate;
+        await StaAsync.WaitUntil(() => !w.Controller.IsReading);
+        await w.Scheduler.TickAsync(default);
+        await StaAsync.WaitUntil(() => t.HasRecord && w.Statuses.LastOrDefault()?.State == FeedState.Ok);
+        Assert.Equal((2, 2025, null), (w.Handler.Requests.Count, t.SelectedYear, t.ClimateMessage));
 
-            vm.Temperature.View = TemperatureView.Now;
-            await scheduler.TickAsync(default);
-            await StaAsync.WaitUntil(() => states[^1] == FeedState.Idle);
-            vm.Temperature.View = TemperatureView.Climate;
-            await scheduler.TickAsync(default);
-            Assert.Equal(2, handler.Requests.Count);   // checked less than a day ago
-            vm.Temperature.View = TemperatureView.Now;
-        }
-        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+        t.View = TemperatureView.Now;
+        await w.Scheduler.TickAsync(default);
+        await StaAsync.WaitUntil(() => w.Statuses[^1].State == FeedState.Idle);
+
+        // Open again, checked less than a day ago: nothing is asked, and the dot is green and says from when the record is.
+        t.View = TemperatureView.Climate;
+        await w.Scheduler.TickAsync(default);
+        await StaAsync.WaitUntil(() => w.Statuses[^1].State == FeedState.Ok);
+        Assert.Contains("NASA GISTEMP to Nov 2026, checked 15 Dec 2026", StatusViewModel.TooltipFor(w.Statuses[^1]));
+        Assert.Equal(2, w.Handler.Requests.Count);
+        t.View = TemperatureView.Now;
+    });
+
+    [Fact]
+    public void LeavingAndReturningDuringTheDownloadKeepsAndShowsTheRecord() => StaAsync.Run(async () =>
+    {
+        using var w = new Wired();
+        using var gate = new ManualResetEventSlim();
+        var t = w.Vm.Temperature;
+        w.Handler.Answered = url => { if (url == ClimateFeed.MapUrl.ToString()) gate.Wait(TimeSpan.FromSeconds(10)); };
+        t.View = TemperatureView.Climate;
+        await StaAsync.WaitUntil(() => !w.Controller.IsReading);
+        var run = w.Scheduler.TickAsync(default);
+        await StaAsync.WaitUntil(() => w.Handler.Count(ClimateFeed.MapUrl) == 1);
+        t.View = TemperatureView.Now;
+        t.View = TemperatureView.Climate;
+        await StaAsync.WaitUntil(() => !w.Controller.IsReading);
+        Assert.Equal((Downloading(0), false), (t.ClimateMessage, t.HasRecord));
+        gate.Set();
+        await run;
+        await StaAsync.WaitUntil(() => w.Statuses.Count > 0);
+        Assert.Equal((2025, null, 2, FeedState.Ok), (t.SelectedYear, t.ClimateMessage, w.Handler.Requests.Count, w.Statuses[^1].State));
+        t.View = TemperatureView.Now;
     });
 }

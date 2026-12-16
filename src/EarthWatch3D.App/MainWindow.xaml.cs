@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = vm;
+        var smallest = SmallestSize(SystemParameters.WorkArea.Size);
+        (MinWidth, MinHeight) = (smallest.Width, smallest.Height);
         Scene = new SceneController(Viewport, Overlay, Card, vm, this, store, zones, lightning, view, boundaries, log);
         Scene.HoverBlockers.Add(Details);
         Scene.HoverBlockers.Add(Strip);
@@ -27,6 +29,12 @@ public partial class MainWindow : Window
         Strip.SizeChanged += (_, _) => PlaceTemperatureCard();
         PlaceTemperatureCard();
     }
+
+    /// <summary>At this size (with the frame and title bar) the Climate card, the tallest, and either bar still fit.</summary>
+    internal const double SmallestWidth = 1010, SmallestHeight = 610;
+
+    /// <summary>The window's smallest size: the above, but never more than the screen has room for.</summary>
+    internal static Size SmallestSize(Size screen) => new(Math.Min(SmallestWidth, screen.Width), Math.Min(SmallestHeight, screen.Height));
 
     public SceneController Scene { get; }
 

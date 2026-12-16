@@ -13,3 +13,13 @@ internal static class Sta
         if (error != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
     }
 }
+
+/// <summary>
+/// The collection of the tests that make windows, cards and bars. They run one after another: WPF reads the compiled XAML from
+/// one stream list for the whole process, which fails now and then when two threads load views at the same time.
+/// </summary>
+[CollectionDefinition(Name)]
+public class ViewTests
+{
+    public const string Name = "Views";
+}

@@ -18,6 +18,7 @@ public partial class TemperatureViewModel
     public const double YearsPerSecond = 4;
 
     private int _index = -1;       // the year shown, in Record.Years; -1 with no record
+    private bool _yearChosen;      // the user has moved the year, stepped or played since the app started
     private double _playedTo;      // where Play has come to, in years
 
     /// <summary>NASA's yearly maps, or null while there are none. Kept when the view is left.</summary>
@@ -50,8 +51,9 @@ public partial class TemperatureViewModel
     public ClimateYear? ShownYear => Record is { } r && _index >= 0 ? r.Years[_index] : null;
 
     /// <summary>
-    /// The year shown (0 with no record). Setting it stops Play and takes the nearest year the record has. The first time
-    /// there is a record it is the last complete year; after that it stays as the user left it until the app closes.
+    /// The year shown (0 with no record). Setting it stops Play and takes the nearest year the record has. Until
+    /// the user chooses a year it is the record's last complete one, also of a newer record; after that it stays as the user
+    /// left it until the app closes.
     /// </summary>
     public int SelectedYear
     {
@@ -60,6 +62,7 @@ public partial class TemperatureViewModel
         {
             if (Record is not { } record || value == SelectedYear) return;   // equal: the slider following the year
             IsPlayingYears = false;
+            _yearChosen = true;
             ShowIndex(Nearest(record, value));
         }
     }
@@ -88,6 +91,7 @@ public partial class TemperatureViewModel
     private void PlayYears()
     {
         if (IsPlayingYears) { IsPlayingYears = false; return; }
+        _yearChosen = true;
         if (SelectedYear == LastYear) ShowIndex(0);
         _playedTo = SelectedYear;
         IsPlayingYears = true;
@@ -99,6 +103,7 @@ public partial class TemperatureViewModel
     {
         if (Record is not { } record) return;
         IsPlayingYears = false;
+        _yearChosen = true;
         ShowIndex(Math.Clamp(_index + by, 0, record.Years.Count - 1));
     }
 
@@ -125,7 +130,7 @@ public partial class TemperatureViewModel
         GraphPoints = newValue is null ? []
             : [.. newValue.Years.Where(y => y.GlobalMeanC is not null).Select(y => new ClimatePoint(y.Year, y.GlobalMeanC!.Value, y.IsPartial))];
         if (newValue is null) _index = -1;
-        else if (oldValue is not null && _index >= 0) _index = Nearest(newValue, oldValue.Years[_index].Year);
+        else if (_yearChosen && oldValue is not null) _index = Nearest(newValue, oldValue.Years[_index].Year);
         else _index = LastComplete(newValue);
     }
 

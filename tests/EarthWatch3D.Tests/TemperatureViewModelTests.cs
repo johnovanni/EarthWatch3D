@@ -35,6 +35,7 @@ internal static class TemperatureTestMaps
         new(Hour(hour), Hour(hour / 6 * 6), new ScalarGrid(4, 3, 90, -90, 0, 90, [.. Enumerable.Repeat(celsius, 12)]));
 }
 
+[Collection(ViewTests.Name)]
 public class TemperatureViewModelTests
 {
     [Fact]

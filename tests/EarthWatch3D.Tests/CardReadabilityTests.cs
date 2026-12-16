@@ -10,6 +10,7 @@ using EarthWatch3D.Core.Events;
 namespace EarthWatch3D.Tests;
 
 /// <summary>Every piece of text shown on the dark cards must be light, so it reads against the dark background.</summary>
+[Collection(ViewTests.Name)]
 public class CardReadabilityTests
 {
     private static readonly DateTime T = new(2026, 11, 12, 6, 0, 0, DateTimeKind.Utc);

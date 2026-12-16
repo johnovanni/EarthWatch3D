@@ -34,6 +34,7 @@ public sealed class ClimateStore
     private readonly IAppLog _log;
     private readonly object _gate = new();
     private long _version;   // bumped whenever the file is replaced or deleted
+    private bool _unreadable;   // the last read could not open the file: said once, not at every try
 
     public ClimateStore(string dir, IAppLog log)
     {
@@ -177,12 +178,14 @@ public sealed class ClimateStore
                     if (fs.Length > MaxFileBytes) { Discard(version, "The file is larger than any climate record can be."); return (null, default, false); }
                     bytes = new byte[fs.Length];
                     fs.ReadExactly(bytes);
+                    _unreadable = false;
                 }
                 catch (FileNotFoundException) { return (null, default, false); }
                 catch (DirectoryNotFoundException) { return (null, default, false); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    _log.Warn($"The climate record could not be read: {e.Message}", e);
+                    if (!_unreadable) _log.Warn($"The climate record could not be read: {e.Message}", e);
+                    _unreadable = true;
                     return (null, default, true);
                 }
             }

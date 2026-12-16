@@ -11,7 +11,7 @@ namespace EarthWatch3D.Core.Temperature.Climate;
 /// map file (26 MB) or the table of global means (13 KB) has changed. The table is fetched first, in full; the map with its
 /// saved ETag. Only a change of the map file downloads it again; if only the table changed, the saved maps are kept and just the means are updated. Downloads
 /// nothing while the layer is not wanted or the daily limit is reached, checked before each of the two downloads; once the map
-/// has arrived only bad data stops it being kept. The raw file is never kept. The scheduler never runs a feed twice at once.
+/// has arrived only bad data stops it being kept. Within the 24 hours a wanted run asks nothing and reports again what the last check found. The raw file is never kept. The scheduler never runs a feed twice at once.
 /// </summary>
 public sealed class ClimateFeed : IFeed, IFeedStatusNote
 {
@@ -27,6 +27,7 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
     private readonly Func<bool> _wanted, _paused;
     private readonly IAppLog _log;
     private volatile string? _note;
+    private volatile bool _incomplete;   // the last check found a file that was not good enough to keep
     private long _downloadedBytes;
     private int _countingMap;   // 1 while the map file's request is running
 
@@ -63,7 +64,9 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
         if (_store.CheckedUtc is { } last && last <= now && now - last < CheckEvery)
         {
             if (_note is null && _store.Load() is { } saved) _note = Note(saved, last);
-            return FeedRunResult.Skipped;
+            // The record in use is up to date, so its dot is not the gray of a source that is not in use. (No note: the saved
+            // file was not usable or could not be read, and there is nothing to vouch for.)
+            return _note is null ? FeedRunResult.Skipped : _incomplete ? FeedRunResult.Attention : FeedRunResult.Ok;
         }
 
         // Not Load: a file that cannot be read right now is not "nothing saved" (the incomplete-record guard would be skipped).
@@ -107,12 +110,14 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
             {
                 _log.Warn($"{Name}: {why} The earlier record is kept.");
                 _store.MarkChecked(now);   // the next look is in 24 hours, not another 26 MB every hour
+                _incomplete = true;
                 _note = $"NASA's new file looks incomplete; keeping the record to {Newest(old)}, checked {now.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}";
                 return FeedRunResult.Attention;
             }
         }
 
         _store.Save(record, map.NotModified ? etags.Map : map.ETag, table.ETag);
+        _incomplete = false;
         _note = Note(record, now);
         RecordReady?.Invoke(this, record);
         return FeedRunResult.Ok;
@@ -121,6 +126,7 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
     private void Checked(ClimateRecord record, DateTime now)
     {
         _store.MarkChecked(now);
+        _incomplete = false;
         _note = Note(record, now);
     }
 

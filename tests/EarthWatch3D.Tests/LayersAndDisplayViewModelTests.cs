@@ -11,6 +11,7 @@ using GlobeCore.Feeds;
 
 namespace EarthWatch3D.Tests;
 
+[Collection(ViewTests.Name)]
 public class LayersAndDisplayViewModelTests
 {
     private static readonly DateTime T0 = new(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);

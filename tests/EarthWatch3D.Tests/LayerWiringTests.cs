@@ -658,6 +658,34 @@ public class LayerWiringTests
     });
 
     [Fact]
+    public void NoImageMixesTheTwoViews() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r =>
+        {
+            AddAlert(r);
+            r.Vm.Layers.ShowTemperature = true;
+            (r.Vm.Temperature.Map, r.Vm.Temperature.Record) = (MapOf(0, 10), ClimateTestRecords.Full);
+        });
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        var areas = host.Layers.OfType<AreasImageLayer>().Single();
+        await StaAsync.WaitUntil(() => areas.AreasDisplayed && host.IsComposeIdle);
+        var now = Color(ColorScale.Now, 10);
+        var seen = new List<(bool Climate, bool Areas)>();
+        host.Composed += (_, _) => seen.Add((Pixel(host.ComposedImage, 0, 8) != now, areas.AreasDisplayed));
+
+        // Longer than the host's throttle, so that the first change composes at once; and within it.
+        foreach (var (climate, wait) in new[] { (true, 300), (false, 300), (true, 300), (false, 0), (true, 0), (false, 0) })
+        {
+            await Task.Delay(wait);
+            seen.Clear();
+            vm.Temperature.View = climate ? TemperatureView.Climate : TemperatureView.Now;
+            await Settled(host);
+            Assert.Equal([(climate, !climate)], seen);   // one image, all of the new view
+        }
+        host.Dispose();
+    });
+
+    [Fact]
     public void WhatTheUserSwitchesWhileInClimateCountsOnLeaving() => StaAsync.Run(async () =>
     {
         var rig = await StartAsync(r => r.Vm.Layers.ShowTemperature = true);
