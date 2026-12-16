@@ -12,6 +12,7 @@ using GlobeCore.Wpf.Rendering;
 namespace EarthWatch3D.Tests;
 
 /// <summary>Event labels over the bright temperature map: readable on every color, and unchanged without it.</summary>
+[Collection(ViewTests.Name)]
 public class EventLabelReadabilityTests
 {
     // Every color a label can have: the storm categories (unknown, depression, storm, 1 to 5) and the quakes'.

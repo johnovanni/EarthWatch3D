@@ -9,6 +9,7 @@ using GlobeCore.Wpf.Rendering;
 
 namespace EarthWatch3D.Tests;
 
+[Collection(ViewTests.Name)]
 public class SunMoonOverlayTests
 {   // 1100x700 overlay; the card at the top right, as in the main window (12 px margin, 230 px wide).
     private const double W = 1100, H = 700;
