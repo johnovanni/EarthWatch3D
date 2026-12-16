@@ -7,6 +7,7 @@ using AstroCore.Astronomy;
 using AstroCore.Earth;
 using EarthWatch3D.App.Layers;
 using EarthWatch3D.App.ViewModels;
+using EarthWatch3D.Core;
 using EarthWatch3D.Core.Events;
 using EarthWatch3D.Core.Feeds.Nws;
 using EarthWatch3D.Core.Geo;
@@ -198,7 +199,7 @@ public sealed class SceneController
         {
             _log.Error("Globe load failed", ex);
             _firstCompose.TrySetException(ex);
-            if (!_closed) MessageBox.Show(_window, ex.Message, "EarthWatch3D", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (!_closed) MessageBox.Show(_window, ex.Message, AppInfo.DisplayName, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

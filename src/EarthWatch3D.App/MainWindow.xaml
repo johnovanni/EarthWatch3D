@@ -1,9 +1,10 @@
 <Window x:Class="EarthWatch3D.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:EarthWatch3D.Core;assembly=EarthWatch3D.Core"
         xmlns:helix="http://helix-toolkit.org/wpf"
         xmlns:views="clr-namespace:EarthWatch3D.App.Views"
-        Title="EarthWatch3D" Icon="/EarthWatch3D.App;component/app.ico" Height="720" Width="1100" Background="#04060E">
+        Title="{x:Static core:AppInfo.DisplayName}" Icon="/EarthWatch3D.App;component/app.ico" Height="720" Width="1100" Background="#04060E">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
     </Window.Resources>

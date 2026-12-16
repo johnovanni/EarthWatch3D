@@ -16,7 +16,7 @@ namespace EarthWatch3D.Tests;
 /// </summary>
 public class MtgLiveTests(ITestOutputHelper output)
 {
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "EarthWatch3D.sln")))

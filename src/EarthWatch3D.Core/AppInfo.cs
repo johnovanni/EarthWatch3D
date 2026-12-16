@@ -4,8 +4,16 @@ namespace EarthWatch3D.Core;
 
 public static class AppInfo
 {
-    /// <summary>The app's name as shown to the user (message boxes, the crash message).</summary>
+    /// <summary>The app's plain name, for files and logs. What the user sees is <see cref="DisplayName"/>.</summary>
     public const string Name = "EarthWatch3D";
+
+    /// <summary>The app's name as shown to the user: window titles, About, Welcome, message boxes and the crash message.</summary>
+    public const string DisplayName = "Qapow " + Name;
+
+    /// <summary>The same holder and year as the LICENSE file.</summary>
+    public const string Copyright = "© 2026 John M. Apolloni";
+
+    public const string BuiltWith = "Built with Claude, an AI made by Anthropic";
 
     public const string ProjectPage = "https://github.com/johnovanni/EarthWatch3D";
 

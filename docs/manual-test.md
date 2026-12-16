@@ -225,6 +225,8 @@ If an unpackaged EarthWatch3D is running (`dotnet run`), close it first.
       `%LOCALAPPDATA%\Packages\johnovanni.EarthWatch3D_…\LocalCache\Local\EarthWatch3D` (with the real path, not
       `%LOCALAPPDATA%\EarthWatch3D`), and **Open** opens that folder in Explorer, holding `settings.json`, the cache
       and `logs`.
+- [ ] **Name:** the title bar reads **Qapow EarthWatch3D**; About and Welcome use the same name, and About shows the
+      copyright and "Built with Claude, an AI made by Anthropic" under the version.
 - [ ] **About links and notices:** in About, clicking a credit link opens the page in the browser; **Licence texts**
       opens `THIRD-PARTY-NOTICES.txt` from the package folder (it lists WPF and points to
       `THIRD-PARTY-NOTICES-DOTNET-RUNTIME.txt` next to it).

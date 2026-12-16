@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using EarthWatch3D.Core;
 using EarthWatch3D.Core.Lightning.Mtg;
@@ -55,9 +56,17 @@ public class AppInfoTests
     [Fact]   // the values EarthWatch3D now passes to GlobeCore; changing one would rename files or lose saved keys
     public void ValuesPassedToGlobeCoreAreUnchanged()
     {
-        Assert.Equal("EarthWatch3D", AppInfo.Name);                               // crash message wording
+        Assert.Equal("EarthWatch3D", AppInfo.Name);                               // performance log file name
         Assert.Equal("earthwatch3d-", AppInfo.LogFilePrefix);                     // log file names
         Assert.Equal("EarthWatch3D.EUMETSAT", EumetsatCredentialStore.ProtectorEntropy);   // saved EUMETSAT keys decrypt
+    }
+
+    [Fact]
+    public void TheNameShownAndTheCopyright()
+    {
+        Assert.Equal("Qapow EarthWatch3D", AppInfo.DisplayName);
+        var license = File.ReadAllText(Path.Combine(MtgLiveTests.RepoRoot(), "LICENSE"));
+        Assert.Contains(AppInfo.Copyright.Replace("©", "Copyright (c)"), license);
     }
 
     [Fact]

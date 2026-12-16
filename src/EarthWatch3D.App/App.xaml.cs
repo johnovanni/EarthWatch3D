@@ -65,12 +65,12 @@ public partial class App : Application
         // Shown at once on the UI thread (after "too many errors" the process ends straight afterwards), otherwise
         // queued to it: unobserved task faults arrive on the finalizer thread.
         void ShowCrash(string message) => MessageBox.Show(message + Environment.NewLine + Environment.NewLine + "Log folder: " + logsDir,
-            "EarthWatch3D", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppInfo.DisplayName, MessageBoxButton.OK, MessageBoxImage.Warning);
         _crash = new CrashHandler(log, message =>
         {
             if (Dispatcher.CheckAccess()) ShowCrash(message);
             else Dispatcher.BeginInvoke(() => ShowCrash(message));
-        }, appName: AppInfo.Name);
+        }, appName: AppInfo.DisplayName);
         _crash.Install(this);
         // Offline runs that were killed leave their temporary data folder behind.
         OfflineSamples.SweepStaleFolders(Path.GetTempPath(), DateTime.UtcNow, log);
@@ -93,7 +93,7 @@ public partial class App : Application
         if (optionsError is not null)
         {
             log.Error("Command line: " + optionsError);
-            MessageBox.Show(optionsError, "EarthWatch3D: command line", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(optionsError, AppInfo.DisplayName + ": command line", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(2);
             return;
         }

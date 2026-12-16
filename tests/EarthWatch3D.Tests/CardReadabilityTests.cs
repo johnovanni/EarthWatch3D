@@ -118,6 +118,8 @@ public class CardReadabilityTests
             content.UpdateLayout();
             AssertAllLight(content, 20);
             var texts = Descendants(content).OfType<TextBlock>().Select(TextOf).ToList();
+            Assert.Equal("About Qapow EarthWatch3D", window.Title);
+            Assert.Equal(["Qapow EarthWatch3D", vm.Version, "© 2026 John M. Apolloni", "Built with Claude, an AI made by Anthropic"], texts.Take(4));
             Assert.Contains("Live earthquakes, storms and lightning on a 3D globe.", texts);
             Assert.Contains("Shown for interest, not for safety decisions: follow your local weather service and authorities.", texts);
         });
@@ -152,6 +154,8 @@ public class CardReadabilityTests
             content.UpdateLayout();
             AssertAllLight(content, 8);
             var texts = string.Join(" ", Descendants(content).OfType<TextBlock>().Select(TextOf));
+            Assert.Equal("Welcome to Qapow EarthWatch3D", window.Title);
+            Assert.StartsWith("Welcome to Qapow EarthWatch3D ", texts);
             Assert.Contains("Shown for interest, not for safety decisions.", texts);
             Assert.Contains("its Climate view about 26 MB the first time", texts);
         });

@@ -268,7 +268,7 @@
 
             <!-- Also a command: Click unchecks it again. -->
             <ToggleButton Style="{StaticResource StripCommandButton}" Tag="ⓘ" Content="About"
-                          ToolTip="About EarthWatch3D: version, credits and licences"
+                          ToolTip="About Qapow EarthWatch3D: version, copyright, credits and licenses"
                           Command="{Binding OpenAboutCommand}" Click="CommandButton_Click"/>
         </StackPanel>
     </Border>
