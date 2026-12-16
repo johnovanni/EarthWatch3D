@@ -12,6 +12,12 @@ public sealed record ClimateRecord(IReadOnlyList<ClimateYear> Years, DateTime Do
 /// <summary>The ETags NASA sent with the map file and the table the saved record was made from; null if there is none.</summary>
 public readonly record struct ClimateETags(string? Map, string? Table);
 
+/// <summary>NASA's newest map file, when the app could not use it.</summary>
+/// <param name="CheckedUtc">When NASA was last asked and still had it.</param>
+/// <param name="ETag">Its ETag, or null if there is none to ask with.</param>
+/// <param name="Readable">It could be read, but had less in it than the saved record.</param>
+public sealed record RefusedClimateMap(DateTime CheckedUtc, string? ETag, bool Readable);
+
 /// <summary>
 /// Keeps NASA's climate record on disk as only what the app computes from it: one compact file, <c>climate.bin</c>. It starts
 /// with the 8 characters EW3DCLIM and a version number (little-endian Int32, now 1); the rest is gzip of: UTC ticks (Int64),
@@ -22,18 +28,22 @@ public readonly record struct ClimateETags(string? Map, string? Table);
 /// compresses far better than the floats side by side). The values are the exact floats that were computed, NaN included.
 /// The file is written under a temporary name and renamed. A file with an unknown version, a damaged file, or anything out
 /// of range is deleted and treated as nothing saved. The time of the last check is kept apart (<c>climate_checked.txt</c>) so a
-/// check that finds nothing new does not rewrite the maps. Safe to call from any thread.
+/// check that finds nothing new does not rewrite the maps. A map file of NASA's that could not be used is noted in
+/// <c>climate_refused.txt</c>, so that it is not downloaded again: four lines with this app's version (another version may be able to
+/// read the file, so it ignores the note), UTC ticks, "readable" or "unreadable", and the ETag or nothing. Safe to call from any thread.
 /// </summary>
 public sealed class ClimateStore
 {
     private const string Magic = "EW3DCLIM";
     private const int Version = 1, MaxYears = 1000, MaxETag = 512, Cells = 180 * 90, MaxFileBytes = 64 * 1000 * 1000;
-    private const string FileName = "climate.bin", CheckedName = "climate_checked.txt";
+    private const string FileName = "climate.bin", CheckedName = "climate_checked.txt", RefusedName = "climate_refused.txt";
 
     private readonly string _dir;
     private readonly IAppLog _log;
     private readonly object _gate = new();
     private long _version;   // bumped whenever the file is replaced or deleted
+    private RefusedClimateMap? _refused;
+    private bool _refusedRead;   // _refused is what the file says, or newer
     private bool _unreadable;   // the last read could not open the file: said once, not at every try
 
     public ClimateStore(string dir, IAppLog log)
@@ -67,6 +77,7 @@ public sealed class ClimateStore
 
     private string DataPath => Path.Combine(_dir, FileName);
     private string CheckedPath => Path.Combine(_dir, CheckedName);
+    private string RefusedPath => Path.Combine(_dir, RefusedName);
 
     /// <summary>The saved record, or null if there is none or the file was not usable (then it is deleted).</summary>
     public ClimateRecord? Load() => Read(headerOnly: false).Record;
@@ -116,11 +127,72 @@ public sealed class ClimateStore
     /// <summary>Remembers the time of the last successful check. Throws if the file cannot be written.</summary>
     public void MarkChecked(DateTime utc)
     {
+        WriteText(CheckedPath, utc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void WriteText(string path, string text)
+    {
         EnsureFolder();
-        var temp = CheckedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { File.WriteAllText(temp, utc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture)); }
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try { File.WriteAllText(temp, text); }
         catch { TryDelete(temp); throw; }
-        Replace(temp, CheckedPath, bumpVersion: false);
+        Replace(temp, path, bumpVersion: false);
+    }
+
+    /// <summary>The map file that was refused at the last check, or null if there was none. Forgotten when a record is saved.</summary>
+    public RefusedClimateMap? Refused
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (!_refusedRead) _refused = ReadRefused();
+                _refusedRead = true;
+                return _refused;
+            }
+        }
+    }
+
+    private RefusedClimateMap? ReadRefused()
+    {
+        try
+        {
+            if (!File.Exists(RefusedPath)) return null;
+            var lines = File.ReadAllLines(RefusedPath);
+            if (lines.Length is < 3 or > 4 || lines[0] != AppInfo.Version || lines[2] is not ("readable" or "unreadable")
+                || !long.TryParse(lines[1], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) || ticks > DateTime.MaxValue.Ticks) return null;
+            return new RefusedClimateMap(new DateTime(ticks, DateTimeKind.Utc), lines.Length == 4 && lines[3].Length > 0 ? lines[3] : null, lines[2] == "readable");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Remembers a map file that could not be used. If it cannot be written, it is remembered until the app closes. An ETag too
+    /// long to keep is kept as none.
+    /// </summary>
+    public void MarkRefused(RefusedClimateMap refused)
+    {
+        if (!FitsETag(refused.ETag)) refused = refused with { ETag = null };
+        lock (_gate) (_refused, _refusedRead) = (refused, true);
+        try
+        {
+            WriteText(RefusedPath, string.Join('\n', AppInfo.Version, refused.CheckedUtc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture),
+                refused.Readable ? "readable" : "unreadable", refused.ETag));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Warn($"Could not note that NASA's climate file was refused: {e.Message}", e);
+        }
+    }
+
+    /// <summary>Forgets the refused map file: NASA no longer has it.</summary>
+    public void ForgetRefused()
+    {
+        lock (_gate)
+        {
+            (_refused, _refusedRead) = (null, true);
+            TryDelete(RefusedPath);
+        }
     }
 
     /// <summary>Keeps the record and the ETags (written under a temporary name, then renamed), and counts it as checked at <see cref="ClimateRecord.DownloadedUtc"/>.</summary>
@@ -141,6 +213,7 @@ public sealed class ClimateStore
         }
         catch { TryDelete(temp); throw; }
         Replace(temp, DataPath, bumpVersion: true);
+        ForgetRefused();
         // The record is kept by now: a failed note of the time must not make it look as if it was not.
         try { MarkChecked(record.DownloadedUtc); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

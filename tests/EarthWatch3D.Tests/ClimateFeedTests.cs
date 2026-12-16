@@ -9,17 +9,19 @@ using GlobeCore.Feeds;
 
 namespace EarthWatch3D.Tests;
 
-/// <summary>A server for two files that has ETags and answers 304 to its own, and notes what it was asked.</summary>
+/// <summary>A server for two files that has ETags and answers 304 to its own (also in a list of them), and notes what it was asked.</summary>
 internal sealed class EtagHandler : HttpMessageHandler
 {
     private readonly object _gate = new();
-    private readonly Dictionary<string, (byte[] Body, string ETag)> _files = [];
+    private readonly Dictionary<string, (byte[] Body, string? ETag)> _files = [];
     private readonly Dictionary<string, HttpStatusCode> _failing = [];
     public List<(string Url, string? IfNoneMatch)> Requests { get; } = [];
     /// <summary>Runs after a file's request was answered, before its body is read.</summary>
     public Action<string>? Answered;
+    /// <summary>A server that breaks the rules: a 304 does not say which file it is about, or every answer is the whole file.</summary>
+    public bool SilentAbout304, IgnoresIfNoneMatch;
 
-    public void Serve(Uri url, byte[] body, string etag) { lock (_gate) _files[url.ToString()] = (body, etag); }
+    public void Serve(Uri url, byte[] body, string? etag) { lock (_gate) _files[url.ToString()] = (body, etag); }
     public void Fail(Uri url, HttpStatusCode? status) { lock (_gate) { if (status is { } s) _failing[url.ToString()] = s; else _failing.Remove(url.ToString()); } }
     public int Count(Uri url) { lock (_gate) return Requests.Count(r => r.Url == url.ToString()); }
     public string? LastIfNoneMatch(Uri url) { lock (_gate) return Requests.Last(r => r.Url == url.ToString()).IfNoneMatch; }
@@ -27,18 +29,22 @@ internal sealed class EtagHandler : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var url = request.RequestUri!.ToString();
-        var sent = request.Headers.TryGetValues("If-None-Match", out var v) ? v.Single() : null;
+        var sent = request.Headers.TryGetValues("If-None-Match", out var v) ? string.Join(", ", v) : null;
         HttpResponseMessage response;
         lock (_gate)
         {
             Requests.Add((url, sent));
             if (_failing.TryGetValue(url, out var status)) response = new HttpResponseMessage(status);
             else if (!_files.TryGetValue(url, out var file)) response = new HttpResponseMessage(HttpStatusCode.NotFound);
-            else if (sent == file.ETag) { response = new HttpResponseMessage(HttpStatusCode.NotModified); response.Headers.TryAddWithoutValidation("ETag", file.ETag); }
+            else if (!IgnoresIfNoneMatch && file.ETag is not null && sent?.Split(", ").Contains(file.ETag) == true)
+            {
+                response = new HttpResponseMessage(HttpStatusCode.NotModified);
+                if (!SilentAbout304) response.Headers.TryAddWithoutValidation("ETag", file.ETag);
+            }
             else
             {
                 response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(file.Body) };
-                response.Headers.TryAddWithoutValidation("ETag", file.ETag);
+                if (file.ETag is not null) response.Headers.TryAddWithoutValidation("ETag", file.ETag);
             }
         }
         response.RequestMessage = request;
@@ -406,30 +412,186 @@ public sealed class ClimateFeedTests : IDisposable
         Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
     }
 
-    [Fact]
-    public async Task ADamagedDownloadKeepsTheOldRecord()
-    {
-        await Run();
-        _handler.Serve(Map, MapFile[..(MapFile.Length / 2)], "\"map2\"");
-        _clock.UtcNow = _clock.UtcNow.AddHours(25);
-        await Assert.ThrowsAsync<FormatException>(Run);
-        Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
-        AssertSame(_ready[0], _store.Load()!);
+    // ---------------------------------------------------------------- files of NASA's that the app refuses
 
-        _handler.Serve(Map, MapFile, "\"map3\"");
-        _handler.Serve(Table, Encoding.UTF8.GetBytes("<html>Maintenance</html>"), "\"table3\"");
-        await Assert.ThrowsAsync<FormatException>(Run);
-        Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
+    private static byte[] HalfAMap => MapFile[..(MapFile.Length / 2)];
+    private const string RefusedNote = "NASA's newer file couldn't be used; keeping the record to Nov 2026, checked ";
+
+    /// <summary>The app closed and started again: nothing is known but what is on disk.</summary>
+    private ClimateFeed Restarted() => new(_http, new ClimateStore(Path.Combine(_dir, "climate"), _log), _clock, () => _wanted, () => _paused, _log);
+
+    private async Task<(FeedRunResult Result, int Maps)> After(double hours, ClimateFeed? feed = null)
+    {
+        _clock.UtcNow = _clock.UtcNow.AddHours(hours);
+        int before = _handler.Count(Map);
+        var result = await (feed ?? _feed).RunOnceAsync(CancellationToken.None);
+        return (result, _handler.Count(Map) - before);
     }
 
     [Fact]
-    public async Task ADamagedTableWhenOnlyItChangedKeepsTheOldRecord()
+    public async Task AMapThatCannotBeReadIsDownloadedOnceAlsoAfterARestartAndTheNextOneIsTriedAtOnce()
     {
         await Run();
-        _handler.Serve(Table, Encoding.UTF8.GetBytes("Year,Jan\n1880,1"), "\"table2\"");
-        _clock.UtcNow = _clock.UtcNow.AddHours(25);
-        await Assert.ThrowsAsync<FormatException>(Run);
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        Assert.Equal(HalfAMap.Length, _feed.DownloadedBytes);
+        Assert.Equal(RefusedNote + "16 Dec 2026", _feed.StatusNote);
         Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
+        AssertSame(_ready[0], _store.Load()!);
+
+        Assert.Equal((FeedRunResult.Attention, 0), await After(2));          // asked today
+        var restarted = Restarted();
+        Assert.Equal((FeedRunResult.Attention, 0), await After(1, restarted));   // not a green dot
+        Assert.Equal(RefusedNote + "16 Dec 2026", restarted.StatusNote);
+
+        foreach (var feed in new[] { _feed, Restarted() })
+        {
+            Assert.Equal((FeedRunResult.Attention, 1), await After(25, feed));   // asked, and not downloaded
+            Assert.Equal("\"map1\", \"map2\"", _handler.LastIfNoneMatch(Map));
+            Assert.Equal(0, feed.DownloadedBytes);
+            Assert.StartsWith(RefusedNote, feed.StatusNote);
+        }
+        Assert.Single(_ready);
+
+        _handler.Serve(Map, MapFile, "\"map3\"");
+        Assert.Equal((FeedRunResult.Ok, 1), await After(25));
+        Assert.Equal((2, "\"map3\""), (_ready.Count, _store.ETags.Map));
+        Assert.StartsWith("NASA GISTEMP to Nov 2026, checked", _feed.StatusNote);
+        Assert.Equal((FeedRunResult.Ok, 1), await After(25, Restarted()));
+        Assert.Equal("\"map3\"", _handler.LastIfNoneMatch(Map));              // the refused one is forgotten
+    }
+
+    [Fact]
+    public async Task WhenNasaPutsTheSavedFileBackTheRecordIsCurrentAgainWithoutADownload()
+    {
+        await Run();
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        await After(25);
+        _handler.Serve(Map, MapFile, "\"map1\"");
+        Assert.Equal((FeedRunResult.Ok, 1), await After(25));
+        Assert.Equal(0, _feed.DownloadedBytes);
+        Assert.StartsWith("NASA GISTEMP to Nov 2026, checked 17 Dec", _feed.StatusNote);
+        Assert.Equal((FeedRunResult.Ok, 0), await After(1, Restarted()));
+        await After(25);
+        Assert.Equal("\"map1\"", _handler.LastIfNoneMatch(Map));
+    }
+
+    [Fact]
+    public async Task A304ThatDoesNotSayWhichFileItMeansNeverCountsAsCurrent()
+    {
+        await Run();
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        await After(25);
+        _handler.SilentAbout304 = true;
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        Assert.StartsWith(RefusedNote, _feed.StatusNote);
+    }
+
+    [Fact]
+    public async Task WithNothingSavedARefusedMapIsAskedAboutAgainButNotDownloadedAgain()
+    {
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        Assert.Equal((FeedRunResult.Attention, 1), await After(0));
+        Assert.Equal("NASA's file couldn't be read, checked 15 Dec 2026", _feed.StatusNote);
+        foreach (var feed in new[] { _feed, Restarted() })
+        {
+            Assert.Equal((FeedRunResult.Attention, 1), await After(1, feed));   // there is nothing to show: looking costs 13 KB
+            Assert.Equal(("\"map2\"", 0), (_handler.LastIfNoneMatch(Map), feed.DownloadedBytes));
+        }
+        _handler.Serve(Map, MapFile, "\"map3\"");
+        Assert.Equal((FeedRunResult.Ok, 1), await After(1));
+        Assert.Single(_ready);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task ARefusedMapWithoutAnETagIsDownloadedAtMostOnceADay(bool saved)
+    {
+        if (saved) await Run();
+        _handler.Serve(Map, HalfAMap, null);
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        foreach (var feed in new[] { _feed, Restarted() }) Assert.Equal((FeedRunResult.Attention, 0), await After(11, feed));
+        Assert.Equal((FeedRunResult.Attention, 1), await After(2.1));
+        Assert.Equal(saved ? "\"map1\"" : null, _handler.LastIfNoneMatch(Map));
+    }
+
+    [Fact]
+    public async Task AServerThatSendsTheRefusedMapAgainAnywayIsNotAskedForItEveryHour()
+    {
+        _handler.IgnoresIfNoneMatch = true;
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        await After(0);
+        Assert.Equal((FeedRunResult.Attention, 1), await After(1));
+        Assert.Equal((FeedRunResult.Attention, 0), await After(1));
+        Assert.Equal((FeedRunResult.Attention, 0), await After(22));
+    }
+
+    [Theory]
+    [InlineData("<html>Maintenance</html>", true)]
+    [InlineData("Year,Jan\n1880,1", true)]
+    [InlineData("<html>Maintenance</html>", false)]
+    [InlineData("\u00ff", false)]   // written as Latin-1 below: not UTF-8
+    public async Task ATableThatCannotBeReadStopsBeforeTheMapIsAskedFor(string text, bool saved)
+    {
+        if (saved) await Run();
+        _handler.Serve(Table, Encoding.Latin1.GetBytes(text), "\"table2\"");
+        _handler.Serve(Map, MapFile, "\"map2\"");
+        Assert.Equal((FeedRunResult.Attention, 0), await After(25));
+        Assert.Equal(saved ? RefusedNote + "16 Dec 2026" : "NASA's file couldn't be read, checked 16 Dec 2026", _feed.StatusNote);
+        Assert.Equal(saved ? new ClimateETags("\"map1\"", "\"table1\"") : default, _store.ETags);
+
+        _handler.Serve(Table, Encoding.UTF8.GetBytes(TableText), "\"table3\"");
+        Assert.Equal((FeedRunResult.Ok, 1), await After(1));   // the map was not refused: it is tried at the next look
+    }
+
+    [Fact]
+    public async Task AMapRefusedByAnotherVersionOfTheAppIsTriedAgain()
+    {
+        await Run();
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        await After(25);
+        var marker = Path.Combine(_dir, "climate", "climate_refused.txt");
+        var text = File.ReadAllText(marker);
+        Assert.StartsWith(AppInfo.Version, text);
+        File.WriteAllText(marker, "0.9" + text[AppInfo.Version.Length..]);
+        _handler.Serve(Map, MapFile, "\"map2\"");   // as if this version can read it
+        Assert.Equal((FeedRunResult.Ok, 1), await After(1, Restarted()));
+        Assert.Equal("\"map2\"", _store.ETags.Map);
+
+        File.WriteAllText(marker, "nonsense");
+        Assert.Equal((FeedRunResult.Ok, 0), await After(1, Restarted()));
+    }
+
+    [Fact]
+    public async Task AnIncompleteFileIsBetterThanNothingOnceTheSavedRecordIsGone()
+    {
+        var more = Real.Value.Take(3).Append(Real.Value[3] with { Year = 2027, Months = 1, LastMonth = 1 }).ToList();
+        _store.Save(new ClimateRecord(more, _clock.UtcNow), "\"old\"", null);
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        Assert.Equal("\"old\", \"map1\"", _handler.LastIfNoneMatch(Map));
+        File.Delete(DataFile);
+        Assert.Equal((FeedRunResult.Ok, 1), await After(1));
+        Assert.Null(_handler.LastIfNoneMatch(Map));
+        Assert.Equal("2026 so far (Jan–Nov)", _store.Load()!.Years[^1].Label);
+    }
+
+    [Fact]
+    public async Task ARefusedMapIsRememberedWhileTheAppRunsEvenIfThatCannotBeWritten()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "climate", "climate_refused.txt"));   // so that writing it fails
+        _handler.Serve(Map, HalfAMap, "\"map2\"");
+        Assert.Equal((FeedRunResult.Attention, 1), await After(0));
+        Assert.Equal((FeedRunResult.Attention, 1), await After(1));
+        Assert.Equal(0, _feed.DownloadedBytes);
+    }
+
+    [Fact]
+    public async Task TheLimitDoesNotPauseACheckThatIsNotDue()
+    {
+        await Run();
+        _paused = true;
+        Assert.Equal((FeedRunResult.Ok, 0), await After(23));
+        Assert.Equal((FeedRunResult.Paused, 0), await After(2));
     }
 
     [Fact]
@@ -525,7 +687,7 @@ public sealed class ClimateFeedTests : IDisposable
     }
 
     [Fact]
-    public async Task ANewFileWithFewerCompleteYearsIsNotSavedAndItsETagNotRemembered()
+    public async Task ANewFileWithFewerCompleteYearsIsNotSavedNorDownloadedAgain()
     {
         // The saved record has one more complete year (2024) than the file NASA now serves.
         var more = Real.Value.Take(3).Append(Real.Value[2] with { Year = 2027 }).Append(Real.Value[3] with { Year = 2028 }).ToList();
@@ -537,15 +699,14 @@ public sealed class ClimateFeedTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(DataFile));
         Assert.Equal(new ClimateETags("\"old\"", "\"oldt\""), _store.ETags);
         Assert.Empty(_ready);
-        Assert.Contains("looks incomplete", _feed.StatusNote);
-        Assert.Contains("Nov 2028", _feed.StatusNote);
+        Assert.Contains("couldn't be used; keeping the record to Nov 2028", _feed.StatusNote);
         Assert.Contains(_log.Warnings, w => w.Contains("complete years"));
-        Assert.Equal(_clock.UtcNow, _store.CheckedUtc);   // the next look is a day away, not an hour
-
         _handler.Requests.Clear();
         _clock.UtcNow = _clock.UtcNow.AddHours(2);
-        Assert.Equal(FeedRunResult.Attention, await Run());   // still so: not a green dot beside "looks incomplete"
+        Assert.Equal(FeedRunResult.Attention, await Run());   // the next look is a day away, not an hour
         Assert.Empty(_handler.Requests);
+        Assert.Equal((FeedRunResult.Attention, 1), await After(25));
+        Assert.Equal(("\"old\", \"map1\"", 0), (_handler.LastIfNoneMatch(Map), _feed.DownloadedBytes));
     }
 
     [Fact]

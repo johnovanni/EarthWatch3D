@@ -72,6 +72,14 @@ public static class Gistemp
         return years.Select(y => y with { GlobalMeanC = GlobalMean(table, y.Year, y.Months) }).ToList();
     }
 
+    /// <summary>Reads the table and keeps nothing: to know that it can be used before the large map file is downloaded.</summary>
+    /// <exception cref="FormatException">The table is not the layout NASA publishes.</exception>
+    public static void CheckTable(string globalTableCsv)
+    {
+        ArgumentNullException.ThrowIfNull(globalTableCsv);
+        ReadTable(globalTableCsv);
+    }
+
     /// <summary>
     /// The unpacked bytes. The size at the end of a gzip file is only a claim (a cut file has data bytes there), so it is
     /// believed no further than the limit and the data actually unpacked: the array starts small and is made as large as

@@ -140,7 +140,7 @@ public partial class App : Application
         http.BytesReceived += meter.Add;
         // NASA's climate file (26 MB) can take longer than the usual 30 s, and is larger than most. Its bytes count like all others.
         var climateHttp = _climateHttp = new FeedHttp(AppInfo.UserAgent, samplesDir is null ? null : OfflineSamples.CreateHandler(samplesDir),
-            timeout: TimeSpan.FromMinutes(10), maxBodyBytes: 100 * 1000 * 1000);
+            timeout: ClimateFeed.DownloadTimeout, maxBodyBytes: 100 * 1000 * 1000);
         climateHttp.BytesReceived += meter.Add;
         // The country borders: the bundled Natural Earth set or a newer validated one from the cache, with the app's rules,
         // loaded on the pool (the countries file is 3 MB) while the window comes up. The globe waits for it; the "Borders"
