@@ -102,10 +102,11 @@ You need Windows 10 (version 1809 or later) or Windows 11 on a 64-bit (x64) PC.
 1. Download **`EarthWatch3D-Setup.exe`** from the [latest release](https://github.com/johnovanni/EarthWatch3D/releases/latest)
    or from [qapow.com](https://qapow.com/p/earthwatch3d/).
 2. Run it. It installs to `C:\Program Files\Qapow\EarthWatch3D` unless you pick another folder, and adds
-   EarthWatch3D to the Start menu (under Qapow).
+   **Qapow EarthWatch3D** to the Start menu (in the Qapow folder).
 
 To update, run the newer setup; it installs over the old version and keeps your settings. Settings, caches and logs are
-in `%LOCALAPPDATA%\EarthWatch3D`. Uninstall from Settings → Apps → Installed apps.
+in `%LOCALAPPDATA%\EarthWatch3D`. To uninstall, find Qapow EarthWatch3D in
+Settings → Apps → Installed apps.
 
 If you installed the earlier MSIX package (v1.0.0), uninstall it first.
 

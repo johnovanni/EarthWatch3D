@@ -13,7 +13,10 @@
   #define OutputDir "..\..\artifacts\release"
 #endif
 
-#define AppName "EarthWatch3D"
+; AppName is what people see: the installer, the shortcuts and Windows' list of apps (the same as AppInfo.DisplayName).
+; AppFolder is the install folder, and the name the shortcuts had up to v1.0.4.
+#define AppName "Qapow EarthWatch3D"
+#define AppFolder "EarthWatch3D"
 #define AppExe "EarthWatch3D.App.exe"
 
 [Setup]
@@ -26,7 +29,7 @@ AppPublisher=John Apolloni
 AppPublisherURL=https://qapow.com/p/earthwatch3d/
 AppSupportURL=https://github.com/johnovanni/EarthWatch3D
 VersionInfoVersion={#AppVersion}
-DefaultDirName={autopf}\Qapow\{#AppName}
+DefaultDirName={autopf}\Qapow\{#AppFolder}
 DisableDirPage=no
 DefaultGroupName=Qapow
 DisableProgramGroupPage=yes
@@ -49,6 +52,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; An update from v1.0.4 or older would otherwise leave its shortcuts next to the new ones.
+Type: files; Name: "{autoprograms}\Qapow\{#AppFolder}.lnk"
+Type: files; Name: "{autodesktop}\{#AppFolder}.lnk"; Tasks: desktopicon
 
 [Icons]
 Name: "{autoprograms}\Qapow\{#AppName}"; Filename: "{app}\{#AppExe}"
