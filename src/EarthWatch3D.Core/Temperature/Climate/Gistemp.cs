@@ -60,6 +60,19 @@ public static class Gistemp
     }
 
     /// <summary>
+    /// The same years with their global means read again from NASA's table (for when only the table has changed): the maps are
+    /// kept as they are. A year in progress still has no mean if the table lacks one of its months so far.
+    /// </summary>
+    /// <exception cref="FormatException">The table is not the layout NASA publishes.</exception>
+    public static IReadOnlyList<ClimateYear> WithGlobalMeans(IReadOnlyList<ClimateYear> years, string globalTableCsv)
+    {
+        ArgumentNullException.ThrowIfNull(years);
+        ArgumentNullException.ThrowIfNull(globalTableCsv);
+        var table = ReadTable(globalTableCsv);
+        return years.Select(y => y with { GlobalMeanC = GlobalMean(table, y.Year, y.Months) }).ToList();
+    }
+
+    /// <summary>
     /// The unpacked bytes. The size at the end of a gzip file is only a claim (a cut file has data bytes there), so it is
     /// believed no further than the limit and the data actually unpacked: the array starts small and is made as large as
     /// the claim only once that much has been unpacked, and the data must then end exactly there. The real file is one

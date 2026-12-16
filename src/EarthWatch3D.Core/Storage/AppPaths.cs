@@ -22,6 +22,8 @@ public sealed record AppPaths(AppDataRoot Data)
     public string BoundariesDir => Path.Combine(CacheDir, "boundaries");
     /// <summary>The hourly temperature maps (one NOAA GRIB2 record each) kept for the 7-day replay.</summary>
     public string TemperatureDir => Path.Combine(CacheDir, "temperature");
+    /// <summary>The yearly climate maps (one compact file) and when NASA's files were last checked.</summary>
+    public string ClimateDir => Path.Combine(CacheDir, "climate");
     public string DownloadMeterFile => Data.DownloadMeterFile;
 
     public static AppPaths Default => ForUser(
@@ -43,6 +45,7 @@ public sealed record AppPaths(AppDataRoot Data)
         // The boundary store's folder: the sets the "Borders" feed adopts, and any remembered rejection (rejected.json).
         Directory.CreateDirectory(BoundariesDir);
         Directory.CreateDirectory(TemperatureDir);
+        Directory.CreateDirectory(ClimateDir);
         Directory.CreateDirectory(LogsDir);
     }
 }
