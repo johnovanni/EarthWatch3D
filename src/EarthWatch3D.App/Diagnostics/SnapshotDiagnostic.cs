@@ -228,10 +228,10 @@ public static class SnapshotDiagnostic
         || host.Layers.OfType<CloudsImageLayer>().Any(l => l.IsBuilding)
         || host.Layers.OfType<AreasImageLayer>().Any(l => l.IsBusy)
         || scene.IsTemperatureLoading
-        || host.Layers.OfType<EventsSceneLayer>().Any(l => l.IsEvaluationPending);
+        || host.Layers.OfType<EventsSceneLayer>().Any(l => l.IsVisible && l.IsEvaluationPending);   // hidden (Climate) they wait until shown
 
-    /// <summary>The Areas layer's <see cref="AreasImageLayer.AreasSettled"/> (true before the globe is loaded: nothing to show).</summary>
-    internal static bool AreasSettled(SceneController scene) => AreasLayer(scene)?.AreasSettled ?? true;
+    /// <summary>The Areas layer's <see cref="AreasImageLayer.AreasSettled"/> (true before the globe is loaded, and while the layer is hidden: nothing to show).</summary>
+    internal static bool AreasSettled(SceneController scene) => AreasLayer(scene) is not { IsVisible: true } areas || areas.AreasSettled;
 
     /// <summary>The Areas layer's <see cref="AreasImageLayer.AreasDisplayed"/>.</summary>
     internal static bool AreasDisplayed(SceneController scene) => AreasLayer(scene)?.AreasDisplayed ?? false;

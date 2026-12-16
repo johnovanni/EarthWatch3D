@@ -39,12 +39,17 @@
                 </ModelVisual3D.Content>
             </ModelVisual3D>
         </helix:HelixViewport3D>
-        <views:SunMoonCard x:Name="Card" Grid.Row="0" DataContext="{Binding SunMoon}"/>
+        <!-- While the globe shows a year of the climate record, nothing live is shown, and the year bar takes the time bar's place. -->
+        <views:SunMoonCard x:Name="Card" Grid.Row="0" DataContext="{Binding SunMoon}"
+                           Visibility="{Binding DataContext.Temperature.IsClimate, ElementName=Root, Converter={x:Static views:TrueToCollapsedConverter.Instance}}"/>
         <Canvas x:Name="Overlay" Grid.Row="0" IsHitTestVisible="False"/>
         <views:LayerStrip x:Name="Strip" Grid.Row="0"/>
         <views:TemperatureCard x:Name="TemperatureCard" Grid.Row="0" DataContext="{Binding Temperature}"
                                Visibility="{Binding IsOn, Converter={StaticResource B2V}}"/>
         <views:DetailsPanel x:Name="Details" Grid.Row="0" DataContext="{Binding Selection}"/>
-        <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"/>
+        <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"
+                       Visibility="{Binding DataContext.Temperature.IsClimate, ElementName=Root, Converter={x:Static views:TrueToCollapsedConverter.Instance}}"/>
+        <views:YearBar x:Name="YearBar" Grid.Row="1" DataContext="{Binding Temperature}"
+                       Visibility="{Binding IsClimate, Converter={StaticResource B2V}}"/>
     </Grid>
 </Window>

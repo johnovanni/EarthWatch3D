@@ -13,7 +13,8 @@ public enum TemperatureView { Now, Climate }
 
 /// <summary>
 /// The Temperature layer's state and the card's words. The globe draws <see cref="Map"/> and the card names that map's
-/// hour, so the two always agree. <see cref="Controllers.TemperatureController"/> decides which map that is.
+/// hour, so the two always agree. <see cref="Controllers.TemperatureController"/> decides which map that is. The Climate
+/// view's years are in the other half of the class.
 /// </summary>
 public partial class TemperatureViewModel : ObservableObject
 {
@@ -24,8 +25,22 @@ public partial class TemperatureViewModel : ObservableObject
     /// </summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsClimate))] private bool _isOn;
 
-    /// <summary>Now whenever the app starts; not saved.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsClimate))] private TemperatureView _view = TemperatureView.Now;
+    // Temperature always opens in Now, because Climate hides the live events.
+    partial void OnIsOnChanged(bool value) { if (!value) View = TemperatureView.Now; }
+
+    /// <summary>Now whenever the app starts or the layer is switched on; not saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsClimate)), NotifyPropertyChangedFor(nameof(ShowsNow)), NotifyPropertyChangedFor(nameof(ShowsClimate))]
+    [NotifyPropertyChangedFor(nameof(Legend)), NotifyPropertyChangedFor(nameof(SourceText))]
+    private TemperatureView _view = TemperatureView.Now;
+
+    partial void OnViewChanged(TemperatureView value) => IsPlayingYears = false;
+
+    /// <summary>The card's Now button. Letting a button go (false) changes nothing: the other one says what is chosen.</summary>
+    public bool ShowsNow { get => View == TemperatureView.Now; set { if (value) View = TemperatureView.Now; } }
+
+    /// <summary>The card's Climate button, as <see cref="ShowsNow"/>.</summary>
+    public bool ShowsClimate { get => View == TemperatureView.Climate; set { if (value) View = TemperatureView.Climate; } }
 
     /// <summary>The map drawn on the globe, or null for none. It can be for another hour than the display time's.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Detail))] private TemperatureMap? _map;
@@ -36,18 +51,21 @@ public partial class TemperatureViewModel : ObservableObject
     /// <summary>Why the globe does not show the display time's map, or null when it does.</summary>
     [ObservableProperty] private string? _message;
 
+    /// <summary>The globe shows a year: everything live is hidden, and the year bar takes the time bar's place.</summary>
     public bool IsClimate => IsOn && View == TemperatureView.Climate;
 
     public string Title => "Temperature";
 
-    public ColorLegend Legend => ColorLegend.Now;
+    public ColorLegend Legend => ShowsClimate ? ColorLegend.Climate : ColorLegend.Now;
 
     /// <summary>What is drawn, and the hour it is for: always the map's, never the clock's. Empty with no map.</summary>
     public string Detail => Map is { } map
         ? "Air 2 m above ground, " + map.ValidUtc.ToString("d MMM HH:mm", CultureInfo.InvariantCulture) + " UTC"
         : "";
 
-    public string SourceText => "NOAA GFS weather model, not thermometer readings";
+    public string SourceText => ShowsClimate
+        ? "NASA GISTEMP v4. Color spreads up to 1,200 km from each station."
+        : "NOAA GFS weather model, not thermometer readings";
 
     /// <summary>The tooltip at a place on the globe, such as "41 °F (5 °C) · 45.0°N 93.3°W".</summary>
     public static string NowReading(double celsius, GeoPosition place) =>

@@ -7,11 +7,15 @@
     <!-- DataContext: TemperatureViewModel. MainWindow sets the left margin, so the card is beside the layer strip. -->
     <UserControl.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/GlobeCore.Wpf;component/Styles/CardStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="B2V"/>
             <Style TargetType="TextBlock">
                 <Setter Property="Foreground" Value="White"/>
                 <Setter Property="FontSize" Value="14"/>
             </Style>
-            <!-- A row of labels, each centered on its place along the bar: 40 px cells, whose middle is the tick. -->
+            <!-- A row of labels, each centered on its place along the bar: 60 px cells, whose middle is the tick. -->
             <Style x:Key="Labels" TargetType="ItemsControl">
                 <Setter Property="Width" Value="{x:Static rendering:ColorLegend.BarWidth}"/>
                 <Setter Property="Height" Value="18"/>
@@ -29,13 +33,94 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- Small print: the source and what is hidden. -->
+            <Style x:Key="Note" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Foreground" Value="#C8CDD8"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <!-- What must not be missed. -->
+            <Style x:Key="Message" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="#FFD27A"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <!-- One half of the Now | Climate switch. -->
+            <Style x:Key="ViewButton" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Width" Value="88"/>
+                <Setter Property="Height" Value="34"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="5">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#3A4866"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="#2F6FB5"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
     <!-- Nearly solid, unlike the other cards: the colors behind it are bright, and the Sun and Moon arrows' labels can lie under it. -->
     <Border Background="#F0101624" CornerRadius="8" Padding="12,8">
-        <!-- Wide enough for the longest message, so the card does not change its width either. -->
-        <StackPanel MinWidth="350">
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15"/>
+        <!-- A fixed width, enough for Now's longest message, so the card does not change its width either. -->
+        <StackPanel Width="350">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                <Border DockPanel.Dock="Right" Background="#1C2436" BorderBrush="#55607A" BorderThickness="1" CornerRadius="6">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="NowButton" Style="{StaticResource ViewButton}" GroupName="TemperatureView" Content="Now"
+                                     IsChecked="{Binding ShowsNow}" ToolTip="Air temperature for the time on the time bar"/>
+                        <RadioButton x:Name="ClimateButton" Style="{StaticResource ViewButton}" GroupName="TemperatureView" Content="Climate"
+                                     IsChecked="{Binding ShowsClimate}"
+                                     ToolTip="Each year since 1880 compared with the 1951–1980 average. The first time it downloads about 26 MB."/>
+                    </StackPanel>
+                </Border>
+            </DockPanel>
+
+            <StackPanel Visibility="{Binding ShowsClimate, Converter={StaticResource B2V}}">
+                <TextBlock Margin="0,6,0,0" FontSize="15" Text="Difference from the 1951–1980 average"/>
+                <!-- The year and the graph, or, while there is no record, in the same room why not: so the card keeps its size. -->
+                <Grid>
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasRecord}" Value="False">
+                                        <Setter Property="Visibility" Value="Hidden"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="Year" FontSize="40" FontWeight="SemiBold" Text="{Binding YearNumber}"/>
+                            <TextBlock Margin="10,0,0,7" VerticalAlignment="Bottom" FontSize="18" Text="{Binding YearNote}"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Note}" Text="Average of the whole globe"/>
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding GlobalMeanText}"/>
+                        <local:ClimateGraph x:Name="Graph" Margin="0,6,0,0" Height="134" Cursor="Hand"
+                                            Points="{Binding GraphPoints}" SelectedYear="{Binding SelectedYear}"/>
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding HasRecord, Converter={x:Static local:TrueToCollapsedConverter.Instance}}">
+                        <TextBlock Style="{StaticResource Message}" TextAlignment="Center" Text="{Binding ClimateMessage}"/>
+                        <Button x:Name="TryAgainButton" Style="{StaticResource CardButton}" Margin="0,12,0,0" Width="120" Height="36" HorizontalAlignment="Center"
+                                FontSize="15" FontWeight="SemiBold" Content="Try again" Command="{Binding TryAgainCommand}"
+                                Visibility="{Binding CanTryAgain, Converter={StaticResource B2V}}"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
 
             <!-- The legend: °F above the bar, °C below. The side margins hold the outer halves of the end labels. -->
             <Grid Margin="14,6,0,0" HorizontalAlignment="Left">
@@ -48,20 +133,20 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <ItemsControl Grid.Row="0" Style="{StaticResource Labels}" ItemsSource="{Binding Legend.Ticks, Mode=OneTime}">
+                <ItemsControl Grid.Row="0" Style="{StaticResource Labels}" ItemsSource="{Binding Legend.Ticks}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <!-- Implicit TextBlock styles do not reach into templates, so size and color are set here. -->
-                            <TextBlock Width="40" Margin="-20,0,0,0" TextAlignment="Center" Foreground="White" FontSize="13" Text="{Binding Fahrenheit}"/>
+                            <TextBlock Width="60" Margin="-30,0,0,0" TextAlignment="Center" Foreground="White" FontSize="13" Text="{Binding Fahrenheit}"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Rectangle Grid.Row="1" x:Name="Bar" Width="{x:Static rendering:ColorLegend.BarWidth}" Height="16" HorizontalAlignment="Left"
-                           Fill="{Binding Legend.Brush, Mode=OneTime}"/>
-                <ItemsControl Grid.Row="2" Style="{StaticResource Labels}" ItemsSource="{Binding Legend.Ticks, Mode=OneTime}">
+                           Fill="{Binding Legend.Brush}"/>
+                <ItemsControl Grid.Row="2" Style="{StaticResource Labels}" ItemsSource="{Binding Legend.Ticks}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Width="40" Margin="-20,0,0,0" TextAlignment="Center" Foreground="White" FontSize="13" Text="{Binding Celsius}"/>
+                            <TextBlock Width="60" Margin="-30,0,0,0" TextAlignment="Center" Foreground="White" FontSize="13" Text="{Binding Celsius}"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -69,13 +154,39 @@
                 <TextBlock Grid.Row="2" Grid.Column="1" Margin="18,0,0,0" FontSize="13" Text="°C"/>
             </Grid>
 
-            <!-- An empty line keeps its room: the card is anchored at the bottom, so otherwise the legend would move up and down
-                 while it is read. The message is last, where its empty room does not show. -->
-            <TextBlock Margin="0,6,0,0" Text="{Binding Detail}"/>
-            <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="#C8CDD8" Text="{Binding SourceText}"/>
-            <TextBlock Margin="0,2,0,0" FontSize="13" Foreground="#C8CDD8" Text="Clouds and night shading are hidden"/>
-            <!-- Why the globe has no map for the time shown: it must not be missed. -->
-            <TextBlock Margin="0,4,0,0" Text="{Binding Message}" FontSize="15" FontWeight="SemiBold" Foreground="#FFD27A"/>
+            <StackPanel Visibility="{Binding ShowsNow, Converter={StaticResource B2V}}">
+                <!-- An empty line keeps its room: the card is anchored at the bottom, so otherwise the legend would move up and down
+                     while it is read. The message is last, where its empty room does not show. -->
+                <TextBlock Margin="0,6,0,0" Text="{Binding Detail}"/>
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Note}" Text="{Binding SourceText}"/>
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource Note}" Text="Clouds and night shading are hidden"/>
+                <!-- Why the globe has no map for the time shown: it must not be missed. -->
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Message}" Text="{Binding Message}"/>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding ShowsClimate, Converter={StaticResource B2V}}">
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Rectangle Width="26" Height="14" Margin="0,1,8,0" Fill="{x:Static rendering:ColorLegend.NoDataBrush}" Stroke="#8A94AA"/>
+                    <TextBlock Text="Gray: no data"/>
+                </StackPanel>
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Note}" Text="{Binding SourceText}"/>
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource Note}" Text="Live events, clouds and night shading are hidden"/>
+                <!-- With a record shown, only that a check for a newer one failed. That is rare, so it has no room kept for it. -->
+                <TextBlock Margin="0,4,0,0" Text="{Binding ClimateMessage}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Message}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasRecord}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ClimateMessage}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
         </StackPanel>
     </Border>
 </UserControl>

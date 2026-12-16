@@ -18,6 +18,7 @@ using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Lightning.Glm;
 using EarthWatch3D.Core.Lightning.Mtg;
 using EarthWatch3D.Core.Storage;
+using EarthWatch3D.Core.Temperature.Climate;
 using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Feeds;
@@ -42,7 +43,7 @@ public partial class App : Application
 
     private FileLog? _log;
     private SettingsSaver<AppSettings>? _settings;
-    private FeedHttp? _http;
+    private FeedHttp? _http, _climateHttp;
     private FeedScheduler? _scheduler;
     private EventCacheWriter? _cacheWriter;
     private Timer? _pruneTimer;
@@ -137,6 +138,10 @@ public partial class App : Application
         var meter = _meter = new DownloadMeter(wall, TimeZoneInfo.Local, paths.DownloadMeterFile, log);
         meter.LimitBytes = AppSettings.DailyLimitBytes(_settings.Load().DailyLimitMb);   // out of range (hand-edited): no limit
         http.BytesReceived += meter.Add;
+        // NASA's climate file (26 MB) can take longer than the usual 30 s, and is larger than most. Its bytes count like all others.
+        var climateHttp = _climateHttp = new FeedHttp(AppInfo.UserAgent, samplesDir is null ? null : OfflineSamples.CreateHandler(samplesDir),
+            timeout: TimeSpan.FromMinutes(10), maxBodyBytes: 100 * 1000 * 1000);
+        climateHttp.BytesReceived += meter.Add;
         // The country borders: the bundled Natural Earth set or a newer validated one from the cache, with the app's rules,
         // loaded on the pool (the countries file is 3 MB) while the window comes up. The globe waits for it; the "Borders"
         // feed checks once a day for a newer Natural Earth release (offline: the sample says there is none).
@@ -172,18 +177,12 @@ public partial class App : Application
         {
             if (args.PropertyName == nameof(LayersViewModel.ShowClouds)) Volatile.Write(ref wantClouds, vm.Layers.ShowClouds);
         };
-        // Same for lightning: wanted while the layer is on and the display is live (the feeds fill a live-only buffer), and
-        // the window the buffer is kept for.
-        bool wantLightning = vm.Layers.ShowLightning && vm.Timeline.IsLive;
+        // Same for lightning, and the window the buffer is kept for.
+        bool wantLightning = vm.WantsLightning;
         int lightningWindowMinutes = vm.Display.LightningWindowMinutes;
-        void UpdateLightningWanted() => Volatile.Write(ref wantLightning, vm.Layers.ShowLightning && vm.Timeline.IsLive);
-        vm.Layers.PropertyChanged += (_, args) =>
+        vm.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(LayersViewModel.ShowLightning)) UpdateLightningWanted();
-        };
-        vm.Timeline.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(TimelineViewModel.IsLive)) UpdateLightningWanted();
+            if (args.PropertyName == nameof(MainViewModel.WantsLightning)) Volatile.Write(ref wantLightning, vm.WantsLightning);
         };
         vm.Display.PropertyChanged += (_, args) =>
         {
@@ -215,6 +214,13 @@ public partial class App : Application
         var temperatureFeed = new TemperatureFeed(http, temperatureStore, wall, () => temperature.Wanted, () => meter.LimitReached,
             temperature.FeedDisplayTime, () => temperature.HoursAhead, log);
         temperatureFeed.MapReady += (_, hour) => Dispatcher.BeginInvoke(() => temperature.OnMapReady(hour));   // raised on the feed's thread
+        // Climate: the yearly maps, shown by the card's other view. Nothing is read or asked for until that is opened.
+        var climateStore = new ClimateStore(paths.ClimateDir, log);
+        ClimateFeed? climateFeed = null;
+        var climate = new ClimateController(vm, () => climateStore.LoadWithETags().Record, () => _scheduler?.RunSoon(ClimateFeed.FeedName),
+            () => meter.LimitReached, () => climateFeed?.DownloadedBytes ?? 0, log);
+        climateFeed = new ClimateFeed(climateHttp, climateStore, wall, () => climate.Wanted, () => meter.LimitReached, log);
+        climateFeed.RecordReady += (_, record) => Dispatcher.BeginInvoke(() => climate.OnRecordReady(record));   // raised on the feed's thread
         IFeed[] feeds =
         [
             new UsgsFeed(http, store, wall, log),
@@ -227,6 +233,7 @@ public partial class App : Application
             mtg,
             clouds,
             temperatureFeed,
+            climateFeed,
             new DeferredFeed(BoundaryData.FeedName, BoundaryData.FeedInterval, MakeBordersFeed()),
         ];
         var scheduler = _scheduler = new FeedScheduler(feeds, wall, log, AppInfo.FeedIdleNote);
@@ -234,6 +241,7 @@ public partial class App : Application
         scheduler.StatusChanged += (_, status) => vm.Status.Apply(status);   // background thread: Apply uses BeginInvoke
         scheduler.StatusChanged += (_, status) =>
         {
+            if (status.Name == ClimateFeed.FeedName) Dispatcher.BeginInvoke(() => climate.OnFeedStatus(status));
             if (status.Name != TemperatureFeed.FeedName) return;
             var askedHour = temperature.HourAskedFor;   // now, before the feed can run again
             Dispatcher.BeginInvoke(() => temperature.OnFeedStatus(status, askedHour));
@@ -251,6 +259,7 @@ public partial class App : Application
                 .Where(f => f != temperatureFeed || OfflineSamples.TemperatureWanted(vm.Layers.ShowTemperature, options.Layers))
                 .Where(f => f != glmEast || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))
                 .Where(f => f is not GlmFeed || f == glmEast)
+                .Where(f => f != climateFeed)   // the app always opens in Now, and there the feed is skipped
                 .Where(f => f != mtg || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))
                 .Select(f => f.Name));
             waitForData = async () => { await allOk; await zones.WhenIdleAsync(); };
@@ -280,7 +289,6 @@ public partial class App : Application
         }
         if (options.Layers is { } extraLayers) vm.Layers.TurnOnForThisRun(extraLayers);   // --layers: not saved
         Volatile.Write(ref wantClouds, vm.Layers.ShowClouds);
-        UpdateLightningWanted();
         vm.Tick();   // show real values immediately
         // The scene reports the camera's sub-point in the view state, which the GLM feeds read.
         var window = mainWindow = new MainWindow(vm, store, zones, lightning, view, CurrentBorders(), log);
@@ -432,6 +440,7 @@ public partial class App : Application
         Step("save settings", () => _settings?.Flush());
         Step("stop the settings saver", () => _settings?.Dispose());
         Step("dispose the HTTP client", () => _http?.Dispose());
+        Step("dispose the climate HTTP client", () => _climateHttp?.Dispose());
         if (_offlineRoot is { } root) Step("delete the offline data folder", () => Directory.Delete(root, recursive: true));
         Step("write the repeated-error counts", () => _crash?.FlushRepeats());
         _log?.Info("EarthWatch3D exiting");

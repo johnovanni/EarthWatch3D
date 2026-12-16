@@ -15,6 +15,7 @@ using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Storage;
 using EarthWatch3D.Core.Temperature;
+using EarthWatch3D.Core.Temperature.Climate;
 using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth;
 using GlobeCore.Feeds;
@@ -578,6 +579,156 @@ public class LayerWiringTests
             for (int y = 0; y < 32; y++) layer.BlendRow(y, image.Pixels.AsSpan(y * 64 * 4, 64 * 4));
             return image;
         }
+    });
+
+    // ---------------------------------------------------------------- Climate
+
+    // NASA's own 2025 map (2° squares).
+    private static ClimateYear Y2025 => ClimateTestRecords.SampleYears[2];
+
+    private static readonly Type[] LiveLayers =
+        [typeof(AreasImageLayer), typeof(EventsSceneLayer), typeof(LightningSceneLayer), typeof(SunMoonSceneLayer), typeof(EventLabelsOverlayLayer), typeof(SunMoonOverlayLayer)];
+
+    private static IEnumerable<string> ShownLayers(LayerHost host) => host.Layers.Where(l => l.IsVisible).Select(l => l.GetType().Name);
+
+    private static void OpenClimate(MainViewModel vm)
+    {
+        vm.Temperature.View = TemperatureView.Climate;
+        vm.Temperature.Record ??= ClimateTestRecords.Full;
+    }
+
+    // A warning over 20-60°N, 20-80°E.
+    private static void AddAlert(Rig rig) => rig.Scene.Store.UpsertAlerts([new WeatherAlert("a1", T0.AddHours(-1), new GeoPosition(40, 50),
+        "Tornado Warning", null, "Tornado Warning", "Extreme", T0.AddHours(-1), T0.AddHours(1), null,
+        [new GeoPolygon([[new(20, 20), new(20, 80), new(60, 80), new(60, 20), new(20, 20)]])], [], "")]);
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void ClimateHidesEverythingLiveAndLeavingBringsItBack(bool leaveBySwitchingOff) => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => { AddAlert(r); r.Vm.Layers.ShowLightning = true; r.Vm.Layers.ShowClouds = true; });
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        var areas = host.Layers.OfType<AreasImageLayer>().Single();
+        await StaAsync.WaitUntil(() => areas.AreasDisplayed && host.IsComposeIdle, 15_000);
+        var offImage = (byte[])host.ComposedImage.Pixels.Clone();
+        if (!leaveBySwitchingOff) vm.Layers.ShowTemperature = true;
+        await Settled(host);
+        var before = (byte[])host.ComposedImage.Pixels.Clone();
+        var shownBefore = ShownLayers(host).ToList();
+        vm.Layers.ShowTemperature = true;
+        host.RenderFrame();
+        Assert.Contains(rig.Overlay.Children.OfType<TextBlock>(), t => t is { Text: "M6.0", Visibility: Visibility.Visible });
+        Point quake = new(400, 300);
+
+        OpenClimate(vm);
+        await Settled(host);
+        host.RenderFrame();
+        Assert.All(LiveLayers, type => Assert.False(host.Layers.Single(l => l.GetType() == type).IsVisible, $"{type.Name} is shown"));
+        Assert.Equal([nameof(LinesImageLayer), nameof(TemperatureLayer)], ShownLayers(host));
+        Assert.All(rig.Overlay.Children.Cast<UIElement>(), e => Assert.NotEqual(Visibility.Visible, e.Visibility));
+        // Every pixel off the one line is the year's square.
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 64; x++)
+                if (y != 16)
+                    Assert.Equal(Color(ColorScale.Climate, Y2025.Map.Nearest(90 - (y + 0.5) * 180 / 32, -180 + (x + 0.5) * 360 / 64)), Pixel(host.ComposedImage, x, y));
+        // Nothing live can be pointed at or clicked.
+        Assert.Equal(TemperatureViewModel.ClimateReading(Y2025.Map.Nearest(0, 0), Y2025, new GeoPosition(0, 0)), host.Pick(quake, hover: true)?.Tooltip);
+        Assert.Null(host.Pick(quake, hover: false));
+
+        // New data while it is open stays hidden, and the snapshot does not wait for it.
+        rig.Scene.Store.UpsertEarthquakes([new Earthquake("q2", T0.AddMinutes(-1), new GeoPosition(10, 10), "M7", null, 7.0, 10, "", T0)]);
+        vm.Tick();
+        await Task.Delay(50);
+        host.RenderFrame();
+        Assert.DoesNotContain(rig.Overlay.Children.OfType<TextBlock>(), t => t.Visibility == Visibility.Visible);
+        Assert.False(SnapshotDiagnostic.IsBusy(rig.Scene));
+        Assert.True(SnapshotDiagnostic.AreasSettled(rig.Scene));
+
+        if (leaveBySwitchingOff) vm.Layers.ShowTemperature = false;
+        else vm.Temperature.View = TemperatureView.Now;
+        host.RenderFrame();
+        await StaAsync.WaitUntil(() => !SnapshotDiagnostic.IsBusy(rig.Scene) && SnapshotDiagnostic.AreasSettled(rig.Scene));
+        host.RenderFrame();
+        Assert.Equal(shownBefore, ShownLayers(host));
+        Assert.Equal(before, host.ComposedImage.Pixels);
+        Assert.Equal(leaveBySwitchingOff, before.SequenceEqual(offImage));
+        Assert.Contains(rig.Overlay.Children.OfType<TextBlock>(), t => t is { Text: "M6.0", Visibility: Visibility.Visible });
+        Assert.Contains(rig.Overlay.Children.OfType<TextBlock>(), t => t is { Text: "M7.0", Visibility: Visibility.Visible });
+        Assert.Equal(EventsSceneLayer.LayerId, host.Pick(quake, hover: true)?.LayerId);
+        host.Dispose();
+    });
+
+    [Fact]
+    public void WhatTheUserSwitchesWhileInClimateCountsOnLeaving() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => r.Vm.Layers.ShowTemperature = true);
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        var lines = host.Layers.OfType<LinesImageLayer>().Single();
+        OpenClimate(vm);
+        // Boundaries and plates keep working.
+        vm.Layers.ShowPlates = true;
+        Assert.True(lines.ShowPlates && lines.ShowCoastlines && lines.DarkLines);
+        vm.Layers.ShowCoastlines = false;
+        Assert.False(lines.ShowCoastlines);
+        vm.Layers.ShowQuakes = false;
+        await Settled(host);
+        vm.Temperature.View = TemperatureView.Now;
+        host.RenderFrame();
+        await Settled(host);
+        Assert.True(lines.ShowPlates && !lines.ShowCoastlines);
+        Assert.DoesNotContain(rig.Overlay.Children.OfType<TextBlock>(), t => t is { Text: "M6.0", Visibility: Visibility.Visible });
+        Assert.Null(host.Pick(new Point(400, 300), hover: true));
+        host.Dispose();
+    });
+
+    [Fact]
+    public void TheGlobeAndTheReadingFollowTheYear() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: true);
+        OpenClimate(t.Rig.Vm);
+        await Settled(t.Host);
+        t.Rest(new(400, 200));
+        Assert.Contains("· 2025 · 12.1°N 0.0°E", (string)t.Content!);
+        t.Temperature.SelectedYear = 1944;   // no data in the test's record
+        Assert.Contains("· 2025 ·", (string)t.Content!);   // the number belongs to the colors that are seen
+        await Settled(t.Host);
+        Assert.Equal("No data · 1944 · 12.1°N 0.0°E", t.Content);
+        Assert.Equal((0x78, 0x78, 0x78), Pixel(t.Host.ComposedImage, 0, 8));
+
+        t.Temperature.View = TemperatureView.Now;   // the hour's map comes a moment later: until then none, never the year's
+        await Settled(t.Host);
+        Assert.Equal(Color(ColorScale.Now, 10), Pixel(t.Host.ComposedImage, 0, 8));   // here no controller has taken the hour's map away
+        Assert.Equal("50 °F (10 °C) · 12.1°N 0.0°E", t.Content);
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void ClimateClosesTheTipOfAnEvent() => StaAsync.Run(async () =>
+    {
+        var t = await TipRig.StartAsync(overAMap: false);
+        t.Rig.Vm.Layers.ShowTemperature = true;
+        await Settled(t.Host);
+        t.Rest(new(400, 300));   // the quake
+        Assert.True(t.IsOpen);
+        t.Temperature.View = TemperatureView.Climate;   // no record yet, so no map
+        Assert.False(t.IsOpen);
+        t.Host.Dispose();
+    });
+
+    [Fact]
+    public void ClimateBeforeTheGlobeLoadsIsThereFromTheFirstCompose() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync(r => { AddAlert(r); r.Vm.Layers.ShowTemperature = true; OpenClimate(r.Vm); });
+        var host = rig.Scene.Host!;
+        Assert.Equal([nameof(LinesImageLayer), nameof(TemperatureLayer)], ShownLayers(host));
+        Assert.Equal(Color(ColorScale.Climate, Y2025.Map.Nearest(42.1875, -177.1875)), Pixel(host.ComposedImage, 0, 8));
+        host.RenderFrame();
+        Assert.All(rig.Overlay.Children.Cast<UIElement>(), e => Assert.NotEqual(Visibility.Visible, e.Visibility));
+
+        // The snapshot waits for a record that is on its way.
+        Assert.False(SnapshotDiagnostic.IsBusy(rig.Scene));
+        rig.Vm.Temperature.IsClimateLoading = true;
+        Assert.True(SnapshotDiagnostic.IsBusy(rig.Scene));
+        host.Dispose();
     });
 
     [Fact]

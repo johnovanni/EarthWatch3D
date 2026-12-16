@@ -62,7 +62,6 @@
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
         <Button Grid.Column="0" Style="{StaticResource BarButton}" Content="◀◀ ▾" ToolTip="Step back"
@@ -118,11 +117,6 @@
 
         <TextBlock Grid.Column="6" FontFamily="Consolas" FontSize="13" MinWidth="190" Text="{Binding ReadoutText}"
                    ToolTip="{Binding LocalTimeText}" Margin="0,0,10,0"/>
-        <!-- The bar's DataContext is the timeline; the dots bind to MainViewModel.Status through the window. -->
-        <ContentControl Grid.Column="7" x:Name="StatusHost" VerticalAlignment="Center">
-            <local:StatusStrip DataContext="{Binding DataContext.Status, RelativeSource={RelativeSource AncestorType=Window}}"/>
-        </ContentControl>
-        <TextBlock Grid.Column="8" FontFamily="Consolas" FontSize="12" Foreground="#C8CDD8" Margin="10,0,0,0"
-                   Text="{Binding DataContext.Status.DownloadText, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <local:StatusArea Grid.Column="7" x:Name="StatusHost" VerticalAlignment="Center"/>
     </Grid>
 </UserControl>

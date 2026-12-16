@@ -49,6 +49,25 @@ public partial class MainViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(LayersViewModel.ShowTemperature)) Temperature.IsOn = Layers.ShowTemperature;
         };
+        Temperature.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(TemperatureViewModel.IsClimate)) return;
+            // Nothing live is shown beside a year of the climate record. The display time stays where it is (or live).
+            if (Temperature.IsClimate)
+            {
+                Timeline.IsPlaying = false;
+                Selection.Select(null);
+            }
+            OnPropertyChanged(nameof(WantsLightning));
+        };
+        Layers.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LayersViewModel.ShowLightning)) OnPropertyChanged(nameof(WantsLightning));
+        };
+        Timeline.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TimelineViewModel.IsLive)) OnPropertyChanged(nameof(WantsLightning));
+        };
         Layers.PropertyChanged += OnFilterInputChanged;
         Display.PropertyChanged += OnFilterInputChanged;
         // Subscribed first, so the Sun/Moon card is current before any other listener runs.
@@ -84,6 +103,12 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Raised on the UI thread when <see cref="CurrentFilter"/> changes.</summary>
     public event EventHandler? FilterChanged;
+
+    /// <summary>
+    /// Lightning is downloaded: the layer is on, the display is live (the feeds fill a live-only buffer), and the globe does
+    /// not show a year of the climate record.
+    /// </summary>
+    public bool WantsLightning => Layers.ShowLightning && Timeline.IsLive && !Temperature.IsClimate;
 
     public DateTime DisplayTimeUtc => Timeline.DisplayTimeUtc;
 

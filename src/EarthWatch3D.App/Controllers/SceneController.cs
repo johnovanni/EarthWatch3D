@@ -29,7 +29,8 @@ namespace EarthWatch3D.App.Controllers;
 /// Owns the 3D scene. Once the globe image is loaded it builds GlobeCore's <see cref="LayerHost"/> (the globe image,
 /// recomposed every minute so the day/night line moves; hover and click picking) with EarthWatch3D's layers: clouds,
 /// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
-/// arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors. It
+/// arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors; while its
+/// Climate view is open, only the year's map and the lines are drawn. It
 /// wires the view model to the host and the layers, and keeps the camera rules, input and animation, and the window and
 /// power events.
 /// </summary>
@@ -112,6 +113,7 @@ public sealed class SceneController
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
         _labels = new EventLabelsOverlayLayer(_events, overlay);
         SetOverTemperature(vm.Temperature.IsOn);
+        ShowLiveLayers(!vm.Temperature.IsClimate);
 
         _window.Loaded += OnLoaded;
         _window.Closed += OnClosed;
@@ -164,8 +166,8 @@ public sealed class SceneController
     internal PerspectiveCamera? Camera => _viewport.Camera as PerspectiveCamera;
     internal HelixViewport3D Viewport => _viewport;
 
-    /// <summary>The temperature map for the display time is on its way (the diagnostics wait for it).</summary>
-    internal bool IsTemperatureLoading => _vm.Temperature.IsLoading;
+    /// <summary>The temperature map for the display time, or the climate record, is on its way (the diagnostics wait for it).</summary>
+    internal bool IsTemperatureLoading => _vm.Temperature.IsLoading || _vm.Temperature.IsClimateLoading;
 
     // ---------------------------------------------------------------- globe image and layers
 
@@ -216,7 +218,7 @@ public sealed class SceneController
         _temperature = new TemperatureLayer(baseImage.Width, baseImage.Height) { IsVisible = _vm.Temperature.IsOn };
         DrawTemperatureMap(_temperature);   // one may have arrived while the base was loading
         _areas = new AreasImageLayer(baseImage.Width, baseImage.Height, () => _events.Visible, () => _vm.CurrentFilter,
-                                     Zones, _sta, _log, () => _closed, _window.Dispatcher);
+                                     Zones, _sta, _log, () => _closed, _window.Dispatcher) { IsVisible = !_vm.Temperature.IsClimate };
         _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed)
         {
             DarkLines = _vm.Temperature.IsOn,
@@ -294,8 +296,23 @@ public sealed class SceneController
 
     private void DrawTemperatureMap(TemperatureLayer layer)
     {
-        if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading);
+        if (_vm.Temperature.IsClimate)
+        {
+            // As squares: the 2° map must not promise detail it does not have.
+            if (_vm.Temperature.ShownYear is { } year)
+                layer.Show(year.Map, ColorScale.Climate, smooth: false, (value, place) => TemperatureViewModel.ClimateReading(value, year, place));
+            else layer.Clear();
+        }
+        else if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading);
         else layer.Clear();
+    }
+
+    // Today's events, lightning, Sun and Moon do not belong on the map of another year. Hidden layers cannot be picked, and the
+    // events are worked out again on the first frame after they are shown; what the user has switched on or off is not touched.
+    private void ShowLiveLayers(bool show)
+    {
+        _events.IsVisible = _labels.IsVisible = _lightning.IsVisible = _markers.IsVisible = _arrows.IsVisible = show;
+        _areas?.IsVisible = show;
     }
 
     private void SetOverTemperature(bool on) =>
@@ -325,6 +342,7 @@ public sealed class SceneController
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) SetOverTemperature(_vm.Temperature.IsOn);   // layers made with the controller
+        if (e.PropertyName == nameof(TemperatureViewModel.IsClimate)) ShowLiveLayers(!_vm.Temperature.IsClimate);
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
@@ -338,7 +356,14 @@ public sealed class SceneController
                 // The first of these may have started a compose that misses the others: follow it at once, not 250 ms later.
                 _ = _host.RecomposeNowAsync();
                 break;
-            case nameof(TemperatureViewModel.Map): DrawTemperatureMap(_temperature); break;
+            case nameof(TemperatureViewModel.Map) when !_vm.Temperature.IsClimate:
+            case nameof(TemperatureViewModel.ShownYear) when _vm.Temperature.IsClimate:
+                DrawTemperatureMap(_temperature);
+                break;
+            case nameof(TemperatureViewModel.IsClimate):
+                DrawTemperatureMap(_temperature);
+                RefreshHoverTip();   // it may be an event's
+                break;
             case nameof(DisplayOptionsViewModel.NightStrength) or nameof(DisplayOptionsViewModel.ShowTerminator):
                 _host.RequestRecompose();   // throttled: the night-shade slider changes it many times a second
                 break;
