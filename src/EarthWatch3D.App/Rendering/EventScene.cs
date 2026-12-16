@@ -368,9 +368,8 @@ public sealed class EventScene
         var forecast = new Point3DCollection();
         foreach (var c in v.Cyclones)
         {
-            foreach (var path in Chain(c.PastTrack)) AddSegments(past, path);
-            foreach (var path in Chain(c.ForecastTrack))
-                foreach (var dash in SphereLines.Dashes(path)) AddSegments(forecast, dash);
+            foreach (var line in c.PastTrack) AddSegments(past, SphereLines.Densify(line, TrackRadius));
+            foreach (var dash in ForecastLine.Dashes(c.ForecastTrack, c.Location, TrackRadius)) AddSegments(forecast, dash);
         }
         var eonet = new Point3DCollection();
         foreach (var e in v.Eonet)
@@ -398,25 +397,6 @@ public sealed class EventScene
             _billboardRoot.Children.Remove(_billboards[^1]);
             _billboards.RemoveAt(_billboards.Count - 1);
         }
-    }
-
-    /// <summary>Densified tracks, with lines that continue one another (GDACS sends one line per leg) joined into one path.</summary>
-    private static List<IReadOnlyList<Point3D>> Chain(IReadOnlyList<GeoLine> lines)
-    {
-        var paths = new List<IReadOnlyList<Point3D>>();
-        List<Point3D>? current = null;
-        foreach (var line in lines)
-        {
-            var pts = SphereLines.Densify(line, TrackRadius);
-            if (pts.Count == 0) continue;
-            if (current is { Count: > 0 } && (current[^1] - pts[0]).LengthSquared < 1e-18) current.AddRange(pts.Skip(1));
-            else
-            {
-                current = [.. pts];
-                paths.Add(current);
-            }
-        }
-        return paths;
     }
 
     private static void AddSegments(Point3DCollection target, IReadOnlyList<Point3D> path)
