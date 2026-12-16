@@ -133,7 +133,7 @@ public sealed class ClimateFeedTests : IDisposable
     public async Task NothingSavedDownloadsBothFilesAndKeepsOnlyTheYearlyMaps()
     {
         Assert.Equal(FeedRunResult.Ok, await Run());
-        Assert.Equal([Map.ToString(), Table.ToString()], _handler.Requests.Select(r => r.Url));
+        Assert.Equal([Table.ToString(), Map.ToString()], _handler.Requests.Select(r => r.Url));
         Assert.All(_handler.Requests, r => Assert.Null(r.IfNoneMatch));
         var record = Assert.Single(_ready);
         Assert.Equal([1880, 1881, 2025, 2026], record.Years.Select(y => y.Year));
@@ -212,7 +212,7 @@ public sealed class ClimateFeedTests : IDisposable
         _handler.Requests.Clear();
         _clock.UtcNow = _clock.UtcNow.AddHours(24);
         Assert.Equal(FeedRunResult.Ok, await Run());
-        Assert.Equal([(Map.ToString(), "\"map1\""), (Table.ToString(), "\"table1\"")], _handler.Requests);
+        Assert.Equal([(Table.ToString(), null), (Map.ToString(), "\"map1\"")], _handler.Requests);
         Assert.Single(_ready);   // nothing changed, so nothing raised
         Assert.Equal(_clock.UtcNow, _store.CheckedUtc);
         Assert.Equal(0, _feed.DownloadedBytes);
@@ -230,7 +230,7 @@ public sealed class ClimateFeedTests : IDisposable
         _clock.UtcNow = _clock.UtcNow.AddHours(25);
         Assert.Equal(FeedRunResult.Ok, await Run());
 
-        Assert.Equal([(Map.ToString(), "\"map1\""), (Table.ToString(), "\"table1\"")], _handler.Requests);   // the big file was not downloaded
+        Assert.Equal([(Table.ToString(), null), (Map.ToString(), "\"map1\"")], _handler.Requests);   // the big file was not downloaded
         Assert.Equal(0, _feed.DownloadedBytes);
         Assert.Equal(2, _ready.Count);
         var now = _ready[1];
@@ -265,7 +265,7 @@ public sealed class ClimateFeedTests : IDisposable
         _clock.UtcNow = _clock.UtcNow.AddHours(25);
         Assert.Equal(FeedRunResult.Ok, await Run());
 
-        Assert.Equal([(Map.ToString(), "\"map1\""), (Table.ToString(), null)], _handler.Requests);   // the table is fetched in full with it
+        Assert.Equal([(Table.ToString(), null), (Map.ToString(), "\"map1\"")], _handler.Requests);   // the small table first, always in full
         Assert.Equal(MapFile.Length, _feed.DownloadedBytes);
         Assert.Equal(2, _ready.Count);
         Assert.NotSame(_ready[0].Years[0], _ready[1].Years[0]);
@@ -274,27 +274,99 @@ public sealed class ClimateFeedTests : IDisposable
     }
 
     [Fact]
-    public async Task LimitReachedBetweenTheTwoDownloadsStopsThereAndKeepsTheOldRecord()
+    public async Task LimitReachedAfterTheTableStopsBeforeTheMapAndKeepsTheOldRecord()
     {
         await Run();
         _handler.Serve(Map, MapFile, "\"map2\"");
         _handler.Requests.Clear();
         _clock.UtcNow = _clock.UtcNow.AddHours(25);
-        _handler.Answered = url => { if (url == Map.ToString()) _paused = true; };   // the map download finishes, then the limit is reached
+        _handler.Answered = url => { if (url == Table.ToString()) _paused = true; };
         Assert.Equal(FeedRunResult.Paused, await Run());
-        Assert.Single(_handler.Requests);
+        Assert.Equal(0, _handler.Count(Map));
         Assert.Single(_ready);
         Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
     }
 
     [Fact]
-    public async Task NoLongerWantedBetweenTheTwoDownloadsStopsThere()
+    public async Task NoLongerWantedAfterTheTableStopsBeforeTheMap()
     {
-        _handler.Answered = url => { if (url == Map.ToString()) _wanted = false; };
+        _handler.Answered = url => { if (url == Table.ToString()) _wanted = false; };
         Assert.Equal(FeedRunResult.Skipped, await Run());
-        Assert.Equal(1, _handler.Count(Map));
-        Assert.Equal(0, _handler.Count(Table));
+        Assert.Equal(1, _handler.Count(Table));
+        Assert.Equal(0, _handler.Count(Map));
         Assert.Null(_store.Load());
+    }
+
+    [Fact]
+    public async Task ALimitReachedByTheMapsOwnBytesStillEndsWithTheRecordSavedAnnouncedAndOk()
+    {
+        long seen = 0;
+        _http.BytesReceived += n => Interlocked.Add(ref seen, n);
+        var local = new ClimateFeed(_http, _store, _clock, () => true, () => Interlocked.Read(ref seen) > 20_000, _log);   // the table (13 KB) is under it, the map is over
+        var raised = 0;
+        local.RecordReady += (_, _) => raised++;
+        Assert.Equal(FeedRunResult.Ok, await local.RunOnceAsync(CancellationToken.None));
+        Assert.Equal(1, raised);
+        Assert.NotNull(_store.Load());
+        Assert.Equal(new ClimateETags("\"map1\"", "\"table1\""), _store.ETags);
+        Assert.True(Interlocked.Read(ref seen) > 20_000);
+    }
+
+    [Fact]
+    public async Task AnETagTooLongToKeepIsKeptAsNoneAndTheDataIsNotLost()
+    {
+        _handler.Serve(Map, MapFile, "\"" + new string('x', 600) + "\"");
+        Assert.Equal(FeedRunResult.Ok, await Run());
+        Assert.Single(_ready);
+        Assert.Equal(new ClimateETags(null, "\"table1\""), _store.ETags);
+        Assert.Equal(4, _store.Load()!.Years.Count);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeReadRightNowFailsTheRunWithoutDownloadingAnything()
+    {
+        await Run();
+        _clock.UtcNow = _clock.UtcNow.AddHours(25);
+        _handler.Requests.Clear();
+        using (new FileStream(DataFile, FileMode.Open, FileAccess.Read, FileShare.None))   // held, as an antivirus scan might
+            await Assert.ThrowsAsync<IOException>(Run);
+        Assert.Empty(_handler.Requests);
+        Assert.True(File.Exists(DataFile));
+        Assert.Single(_ready);
+        Assert.Equal(FeedRunResult.Ok, await Run());   // free again: the normal check
+    }
+
+    [Fact]
+    public async Task AFailedWriteOfTheCheckTimeStillAnnouncesTheSavedRecord()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "climate", "climate_checked.txt"));   // so that writing it fails
+        Assert.Equal(FeedRunResult.Ok, await Run());
+        Assert.Single(_ready);
+        Assert.Equal(4, _store.Load()!.Years.Count);
+        Assert.Contains(_log.Warnings, w => w.Contains("time of the check"));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_dir, "climate"), "*.tmp"));
+    }
+
+    [Fact]
+    public void ATemporaryFileIsDeletedWhenTheWriteFails()
+    {
+        _store.AfterTempWritten = _ => throw new IOException("disk full");
+        Assert.Throws<IOException>(() => _store.Save(new ClimateRecord(Real.Value, _clock.UtcNow), null, null));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_dir, "climate")));
+    }
+
+    [Fact]
+    public void TemporaryFilesOverAnHourOldAreDeletedWhenTheStoreIsMade()
+    {
+        var folder = Path.Combine(_dir, "climate");
+        var (old, fresh, other) = (Path.Combine(folder, "climate.bin.aaa.tmp"), Path.Combine(folder, "climate_checked.txt.bbb.tmp"), Path.Combine(folder, "other.tmp"));
+        foreach (var f in new[] { old, fresh, other }) File.WriteAllText(f, "x");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-2));
+        File.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddHours(-2));
+        _ = new ClimateStore(folder, _log);
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(fresh));   // may be a save in progress
+        Assert.True(File.Exists(other));   // not ours
     }
 
     [Fact]

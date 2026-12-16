@@ -8,10 +8,10 @@ namespace EarthWatch3D.Core.Temperature.Climate;
 
 /// <summary>
 /// Keeps NASA GISTEMP's yearly maps: at most once in 24 hours (counted from the last successful check) it asks NASA whether the
-/// map file (26 MB) or the table of global means (13 KB) has changed, with the ETags of the saved record. Only a change of the
-/// map file downloads it again; if only the table changed, the saved maps are kept and just the means are updated. Downloads
-/// nothing while the layer is not wanted or the daily limit is reached, checked before each of the two downloads (one already
-/// running is finished). The raw file is never kept. The scheduler never runs a feed twice at once.
+/// map file (26 MB) or the table of global means (13 KB) has changed. The table is fetched first, in full; the map with its
+/// saved ETag. Only a change of the map file downloads it again; if only the table changed, the saved maps are kept and just the means are updated. Downloads
+/// nothing while the layer is not wanted or the daily limit is reached, checked before each of the two downloads; once the map
+/// has arrived only bad data stops it being kept. The raw file is never kept. The scheduler never runs a feed twice at once.
 /// </summary>
 public sealed class ClimateFeed : IFeed, IFeedStatusNote
 {
@@ -66,29 +66,37 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
             return FeedRunResult.Skipped;
         }
 
-        var old = await Task.Run(_store.Load, ct).ConfigureAwait(false);
-        var etags = old is null ? default : _store.ETags;
+        // Not Load: a file that cannot be read right now is not "nothing saved" (the incomplete-record guard would be skipped).
+        var (old, etags) = await Task.Run(_store.LoadWithETags, ct).ConfigureAwait(false);
         _store.EnsureFolder();   // before downloading what could not be kept
 
+        // The small table first, always in full (so its text is at hand if the map changed): a limit that the map's own
+        // bytes reach must not stop the record from being kept once the map has arrived, or it would be downloaded again every day.
         ct.ThrowIfCancellationRequested();
         Interlocked.Exchange(ref _downloadedBytes, 0);
-        ConditionalResponse map;
-        Volatile.Write(ref _countingMap, 1);
-        try { map = await _http.GetConditionalAsync(MapUrl, etags.Map, ct).ConfigureAwait(false); }
-        finally { Volatile.Write(ref _countingMap, 0); }
+        var table = await _http.GetConditionalAsync(TableUrl, null, ct).ConfigureAwait(false);
+        var tableChanged = old is null || table.ETag is null || table.ETag != etags.Table;
 
         if (!_wanted()) return FeedRunResult.Skipped;
         if (_paused()) return FeedRunResult.Paused;
-        var table = await _http.GetConditionalAsync(TableUrl, map.NotModified ? etags.Table : null, ct).ConfigureAwait(false);
+
+        ConditionalResponse map;
+        Volatile.Write(ref _countingMap, 1);
+        try { map = await _http.GetConditionalAsync(MapUrl, old is null ? null : etags.Map, ct).ConfigureAwait(false); }
+        finally { Volatile.Write(ref _countingMap, 0); }
+        // From here on nothing but bad data stops the record from being kept.
 
         if (map.NotModified && old is null) throw new HttpRequestException("NASA says the climate map file is unchanged, but none is saved.");
 
         ClimateRecord record;
         if (map.NotModified)
         {
-            if (table.NotModified) { Checked(old!, now); return FeedRunResult.Ok; }
+            if (!tableChanged) { Checked(old!, now); return FeedRunResult.Ok; }
             var tableText = Text(table);
-            record = new ClimateRecord(await Task.Run(() => Gistemp.WithGlobalMeans(old!.Years, tableText), ct).ConfigureAwait(false), now);
+            var years = await Task.Run(() => Gistemp.WithGlobalMeans(old!.Years, tableText), ct).ConfigureAwait(false);
+            // A table with no ETag, or a new ETag over the same numbers, is not a change to announce.
+            if (years.Select(y => y.GlobalMeanC).SequenceEqual(old!.Years.Select(y => y.GlobalMeanC))) { Checked(old, now); return FeedRunResult.Ok; }
+            record = new ClimateRecord(years, now);
         }
         else
         {
@@ -104,8 +112,7 @@ public sealed class ClimateFeed : IFeed, IFeedStatusNote
             }
         }
 
-        await Task.Run(() => _store.Save(record, map.NotModified ? etags.Map : map.ETag, table.ETag), ct)
-            .ConfigureAwait(false);
+        _store.Save(record, map.NotModified ? etags.Map : map.ETag, table.ETag);
         _note = Note(record, now);
         RecordReady?.Invoke(this, record);
         return FeedRunResult.Ok;

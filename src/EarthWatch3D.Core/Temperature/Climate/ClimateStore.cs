@@ -44,6 +44,21 @@ public sealed class ClimateStore
         {
             log.Warn($"Could not create the climate folder {dir}: {e.Message}", e);
         }
+        SweepTemporaryFiles();
+    }
+
+    // Test seam: runs after the temporary file is written, before it is renamed.
+    internal Action<string>? AfterTempWritten;
+
+    /// <summary>Deletes temporary files over an hour old: only a crash or a full disk leaves one that long.</summary>
+    private void SweepTemporaryFiles()
+    {
+        try
+        {
+            foreach (var path in Directory.GetFiles(_dir, "climate*.tmp"))
+                if (File.GetLastWriteTimeUtc(path) < DateTime.UtcNow - TimeSpan.FromHours(1)) TryDelete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // no folder, so nothing is left in it
     }
 
     /// <summary>Makes the folder if it is missing (it can be deleted while the app runs). Throws if it cannot be made.</summary>
@@ -55,8 +70,20 @@ public sealed class ClimateStore
     /// <summary>The saved record, or null if there is none or the file was not usable (then it is deleted).</summary>
     public ClimateRecord? Load() => Read(headerOnly: false).Record;
 
+    /// <summary>
+    /// The saved record with its ETags; null if nothing is saved (or the file was not usable and was deleted).
+    /// Unlike <see cref="Load"/> it does not treat a file that cannot be read right now (held by another program) as nothing saved.
+    /// </summary>
+    /// <exception cref="IOException">The file exists but cannot be read now; try again later.</exception>
+    public (ClimateRecord? Record, ClimateETags ETags) LoadWithETags()
+    {
+        var (record, etags, unreadable) = Read(headerOnly: false);
+        if (unreadable) throw new IOException("The saved climate record cannot be read right now.");
+        return (record, etags);
+    }
+
     /// <summary>The ETags of the saved record; both null if there is none.</summary>
-    public ClimateETags ETags => Read(headerOnly: true).ETags;
+    public ClimateETags ETags => Read(headerOnly: true) is var (_, etags, _) ? etags : default;
 
     /// <summary>When NASA's files were last checked successfully; null if never, or if nothing is saved.</summary>
     public DateTime? CheckedUtc
@@ -83,22 +110,38 @@ public sealed class ClimateStore
     {
         EnsureFolder();
         var temp = CheckedPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllText(temp, utc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture));
+        try { File.WriteAllText(temp, utc.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture)); }
+        catch { TryDelete(temp); throw; }
         Replace(temp, CheckedPath, bumpVersion: false);
     }
 
     /// <summary>Keeps the record and the ETags (written under a temporary name, then renamed), and counts it as checked at <see cref="ClimateRecord.DownloadedUtc"/>.</summary>
     /// <exception cref="ArgumentException">The record is not something this file can hold (no years, years not rising, a map that is not 180 x 90).</exception>
+    /// <remarks>An ETag too long to keep is kept as none: the next check then downloads again, but the data is not lost.</remarks>
     public void Save(ClimateRecord record, string? mapETag, string? tableETag)
     {
+        if (!FitsETag(mapETag)) mapETag = null;
+        if (!FitsETag(tableETag)) tableETag = null;
         ArgumentNullException.ThrowIfNull(record);
         var bytes = Encode(record, mapETag, tableETag);
         EnsureFolder();
         var temp = DataPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllBytes(temp, bytes);
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            AfterTempWritten?.Invoke(temp);
+        }
+        catch { TryDelete(temp); throw; }
         Replace(temp, DataPath, bumpVersion: true);
-        MarkChecked(record.DownloadedUtc);
+        // The record is kept by now: a failed note of the time must not make it look as if it was not.
+        try { MarkChecked(record.DownloadedUtc); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _log.Warn($"The climate record was kept, but the time of the check could not be written: {e.Message}", e);
+        }
     }
+
+    private static bool FitsETag(string? etag) => etag is null || Encoding.UTF8.GetByteCount(etag) <= MaxETag;
 
     private void Replace(string temp, string path, bool bumpVersion)
     {
@@ -117,7 +160,7 @@ public sealed class ClimateStore
         }
     }
 
-    private (ClimateRecord? Record, ClimateETags ETags) Read(bool headerOnly)
+    private (ClimateRecord? Record, ClimateETags ETags, bool Unreadable) Read(bool headerOnly)
     {
         // Windows will not rename over a file that is open, so the (fast) read is under the lock with Save's rename. The decode,
         // which is slower, is outside it; the version says whether what was decoded is still what is on disk.
@@ -131,16 +174,16 @@ public sealed class ClimateStore
                 try
                 {
                     using var fs = new FileStream(DataPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    if (fs.Length > MaxFileBytes) { Discard(version, "The file is larger than any climate record can be."); return (null, default); }
+                    if (fs.Length > MaxFileBytes) { Discard(version, "The file is larger than any climate record can be."); return (null, default, false); }
                     bytes = new byte[fs.Length];
                     fs.ReadExactly(bytes);
                 }
-                catch (FileNotFoundException) { return (null, default); }
-                catch (DirectoryNotFoundException) { return (null, default); }
+                catch (FileNotFoundException) { return (null, default, false); }
+                catch (DirectoryNotFoundException) { return (null, default, false); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     _log.Warn($"The climate record could not be read: {e.Message}", e);
-                    return (null, default);
+                    return (null, default, true);
                 }
             }
 
@@ -158,10 +201,10 @@ public sealed class ClimateStore
                 if (_version != version)
                 {
                     if (attempt < 3) continue;   // replaced while it was decoded
-                    return (record, etags);
+                    return (record, etags, false);
                 }
-                if (problem is not null) { Discard(version, problem); return (null, default); }
-                return (record, etags);
+                if (problem is not null) { Discard(version, problem); return (null, default, false); }
+                return (record, etags, false);
             }
         }
     }
