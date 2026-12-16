@@ -1,6 +1,6 @@
 # Temperature on the globe: Now and Climate
 
-Date: 2026-12-15. Status: approved by the owner on 2026-12-15; Stage 1 built.
+Date: 2026-12-15. Status: approved by the owner on 2026-12-15; built (Stage 1 and Stage 2), not yet released.
 
 ## 1. What and why
 

@@ -18,6 +18,7 @@ using HelixToolkit.Wpf;
 namespace EarthWatch3D.Tests;
 
 /// <summary>Flashes, quakes and storms over the bright temperature map: they show on every color, and are unchanged without it.</summary>
+[Collection(ViewTests.Name)]
 public class MarkReadabilityTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static readonly DateTime T = new(2026, 12, 15, 19, 0, 0, DateTimeKind.Utc);

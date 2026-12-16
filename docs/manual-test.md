@@ -129,6 +129,32 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       a resting pointer are that hour's, and **Today: … MB** has grown by about 1 MB an hour for it.
 - [ ] **Temperature after sleep:** let the computer sleep for a few hours with the layer on, and wake it. Within about 10
       seconds the card names the hour nearest now.
+- [ ] **Climate, first time:** with Temperature on, press **Climate** on the card (nothing was saved from before: delete
+      `cache\climate` in the data folder first). The card says "Downloading NASA's record: n of about 26 MB" with the figure
+      rising, then shows 2025 (the last complete year) in large type, "Difference from the 1951–1980 average", NASA's average for
+      the globe ("+2.1 °F (+1.2 °C) vs. 1951–1980 average" for 2025) and a small graph with a marker at that year. The year bar
+      replaces the time bar. **Today: … MB** has grown by about 26 MB.
+- [ ] **Climate colors and words:** white is the average, blue cooler, red warmer, **gray no data** (1880 has much more of it than 2025). The card says "NASA GISTEMP v4. Color spreads up to 1,200 km from each station." Pointing at the globe gives
+      for example "+2.3 °F (+1.3 °C) vs. 1951–1980 · 2025 · 52.0°N 3.0°W", and the legend's signs and °F figures follow ×1.8 only
+      (+4 °C is +7.2 °F). The squares are drawn as squares, not smoothed. Coastlines are dark.
+- [ ] **Climate years:** drag the slider to 1880, press −1 and +1, and **Play**: the years go by at about 4 a second (about 37
+      seconds from 1880), the graph's marker moves with them and Play stops at the last year, which is labeled "2026 so far
+      (Jan–Nov)" (hollow dot on the graph); Play from the last year starts again at 1880. Pointing while it plays gives the
+      reading of the year on the globe.
+- [ ] **Live events are hidden in Climate:** quakes, storms, alerts, lightning, labels and the Sun and Moon are not drawn or
+      clickable, and a quake's details panel closes. The layer strip's buttons keep their settings. **Now** (or switching
+      Temperature off) brings all of them back, and the time bar as you left it: still live, or paused at the same replay time.
+      While Climate is open, lightning stops downloading (**Today: … MB** grows much more slowly); the other sources go on.
+- [ ] **Climate again:** close the app, start it, switch Temperature on and press **Climate**: the saved maps show within a
+      second, with no download (**Today** does not grow by 26 MB). The record is about 6 MB in `cache\climate`. NASA is asked
+      again at most once a day, and the maps are downloaded again only when NASA has published a new version.
+- [ ] **Climate offline:** unplug the network with maps saved: they still show, and the card says "Showing NASA's record from
+      … Couldn't check for a newer one." only if the check was due. With nothing saved (delete `cache\climate`), the card
+      says "Couldn't download NASA's record." and **Try again** downloads it once the network is back. With the daily limit
+      reached and nothing saved, it says "Paused: daily download limit reached".
+- [ ] **About:** the Data and imagery list names NASA GISTEMP with "GISTEMP Team, … Dataset accessed YYYY-MM-DD at
+      https://data.giss.nasa.gov/gistemp/." (the date the saved maps were last changed; no date until a download has been
+      made), and Lenssen et al. 2024 with its DOI.
 - [ ] **Settings, no key:** open Settings (gear). With the EUMETSAT key and secret empty, **Test** says a key is needed
       and nothing is saved. The **MTG** dot is grey ("not set up") and the lightning legend's MTG line says
       "MTG: not set up (Settings)".
@@ -238,6 +264,16 @@ dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\
 
 Expect the colors of `docs\superpowers\specs\images\2026-12-15-temperature-now.png` with dark coastlines. Stepping back an hour
 says there is no map: the samples hold only this one.
+
+For the Climate view (`--climate-year` turns Temperature on in Climate for this run only; the record has four years):
+
+```
+dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\Samples --climate-year 2025 --layers coastlines --look-at 35,-60
+```
+
+Expect the colors of `docs\superpowers\specs\images\2026-12-15-temperature-climate.png` (2025): mostly red on land, the Arctic
+reddest, little blue. The slider moves among the four years the record has: 1880, 1881, 2025 and "2026 so far (Jan–Nov)". `--climate-year 1900` shows 1881,
+the nearest, and the log says so.
 
 The window title ends with **— SAMPLE DATA (offline)** and the readout says **SAMPLE 11 Nov 20:00 UTC** (never
 LIVE), with all five dots green. The LIVE button reads **NOW** and is not lit red. Stepping back shows REPLAY as usual; **NOW** returns to SAMPLE. The app uses a

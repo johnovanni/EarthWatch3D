@@ -78,13 +78,20 @@ public sealed class ClimateStore
     /// <exception cref="IOException">The file exists but cannot be read now; try again later.</exception>
     public (ClimateRecord? Record, ClimateETags ETags) LoadWithETags()
     {
-        var (record, etags, unreadable) = Read(headerOnly: false);
+        var (record, etags, unreadable, _) = Read(headerOnly: false);
         if (unreadable) throw new IOException("The saved climate record cannot be read right now.");
         return (record, etags);
     }
 
     /// <summary>The ETags of the saved record; both null if there is none.</summary>
-    public ClimateETags ETags => Read(headerOnly: true) is var (_, etags, _) ? etags : default;
+    public ClimateETags ETags => Read(headerOnly: true).ETags;
+
+    /// <summary>
+    /// When the saved maps (or, if only the global means changed, the means) were last changed: <see cref="ClimateRecord.DownloadedUtc"/>,
+    /// read from the file's start without decoding the maps. Null if nothing is saved or the file cannot be used now. Reads the file:
+    /// not for the UI thread.
+    /// </summary>
+    public DateTime? DownloadedUtc => Read(headerOnly: true).Downloaded;
 
     /// <summary>When NASA's files were last checked successfully; null if never, or if nothing is saved.</summary>
     public DateTime? CheckedUtc
@@ -161,7 +168,7 @@ public sealed class ClimateStore
         }
     }
 
-    private (ClimateRecord? Record, ClimateETags ETags, bool Unreadable) Read(bool headerOnly)
+    private (ClimateRecord? Record, ClimateETags ETags, bool Unreadable, DateTime? Downloaded) Read(bool headerOnly)
     {
         // Windows will not rename over a file that is open, so the (fast) read is under the lock with Save's rename. The decode,
         // which is slower, is outside it; the version says whether what was decoded is still what is on disk.
@@ -175,25 +182,26 @@ public sealed class ClimateStore
                 try
                 {
                     using var fs = new FileStream(DataPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    if (fs.Length > MaxFileBytes) { Discard(version, "The file is larger than any climate record can be."); return (null, default, false); }
+                    if (fs.Length > MaxFileBytes) { Discard(version, "The file is larger than any climate record can be."); return (null, default, false, null); }
                     bytes = new byte[fs.Length];
                     fs.ReadExactly(bytes);
                     _unreadable = false;
                 }
-                catch (FileNotFoundException) { return (null, default, false); }
-                catch (DirectoryNotFoundException) { return (null, default, false); }
+                catch (FileNotFoundException) { return (null, default, false, null); }
+                catch (DirectoryNotFoundException) { return (null, default, false, null); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
                     if (!_unreadable) _log.Warn($"The climate record could not be read: {e.Message}", e);
                     _unreadable = true;
-                    return (null, default, true);
+                    return (null, default, true, null);
                 }
             }
 
             ClimateRecord? record = null;
             ClimateETags etags = default;
+            DateTime? downloaded = null;
             string? problem = null;
-            try { (record, etags) = Decode(bytes, headerOnly); }
+            try { (record, etags, downloaded) = Decode(bytes, headerOnly); }
             catch (Exception e) when (e is FormatException or EndOfStreamException or InvalidDataException or ArgumentException or OverflowException)
             {
                 problem = e.Message;
@@ -204,10 +212,10 @@ public sealed class ClimateStore
                 if (_version != version)
                 {
                     if (attempt < 3) continue;   // replaced while it was decoded
-                    return (record, etags, false);
+                    return (record, etags, false, downloaded);
                 }
-                if (problem is not null) { Discard(version, problem); return (null, default, false); }
-                return (record, etags, false);
+                if (problem is not null) { Discard(version, problem); return (null, default, false, null); }
+                return (record, etags, false, downloaded);
             }
         }
     }
@@ -287,7 +295,7 @@ public sealed class ClimateStore
         return new UTF8Encoding(false, true).GetString(bytes);
     }
 
-    private static (ClimateRecord? Record, ClimateETags ETags) Decode(byte[] bytes, bool headerOnly)
+    private static (ClimateRecord? Record, ClimateETags ETags, DateTime Downloaded) Decode(byte[] bytes, bool headerOnly)
     {
         if (bytes.Length < 12 || Encoding.ASCII.GetString(bytes, 0, 8) != Magic) throw new FormatException("It is not a climate record.");
         var version = BitConverter.ToInt32(bytes, 8);
@@ -297,7 +305,8 @@ public sealed class ClimateStore
         var ticks = r.ReadInt64();
         if (ticks is < 0 or > 3155378975999999999L) throw new FormatException("The time is out of range.");
         var etags = new ClimateETags(ReadETag(r), ReadETag(r));
-        if (headerOnly) return (null, etags);
+        var downloaded = new DateTime(ticks, DateTimeKind.Utc);
+        if (headerOnly) return (null, etags, downloaded);
 
         var count = r.ReadInt32();
         if (count is < 1 or > MaxYears) throw new FormatException($"The year count {count} is out of range.");
@@ -326,7 +335,7 @@ public sealed class ClimateStore
                 hasMean == 1 ? mean : null));
         }
         if (r.Read(plane, 0, 1) != 0) throw new FormatException("There is more in the file than it says.");
-        return (new ClimateRecord(years, new DateTime(ticks, DateTimeKind.Utc)), etags);
+        return (new ClimateRecord(years, downloaded), etags, downloaded);
     }
 
     private void TryDelete(string path)

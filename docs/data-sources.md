@@ -21,6 +21,7 @@ Summary:
 | EUMETSAT MTG LI | verified (2026-11-13) | 10 min products (zip, ~300 KB), public ~37 s after the period ends. Free Core data, no licence. |
 | GIBS clouds | verified | No global geostationary IR layer exists. Chosen: daily VIIRS NOAA-21 true colour. |
 | NOAA GFS temperature | verified (2026-12-15) | 0.25° model, hourly. One record of about 0.88 MB by byte range; the full file is over 500 MB. |
+| NASA GISTEMP v4 | verified (2026-12-15) | Monthly 2° maps since 1880 (NetCDF classic, 26 MB gzipped) and a 13 KB table of global means. Both have ETags. |
 | Static assets | verified | NASA Blue Marble URL in the brief is dead. Replacement URL below. |
 
 ---
@@ -368,6 +369,35 @@ Checked 2026-12-15. A weather model, not thermometer readings: the app says so o
   refused as a changed format, and a map with any value outside -110 to +75 °C as damaged.
 - Sample: `tests/Samples/gfs_t2m.grib2`, the record valid 2026-12-15 19:00 UTC (12 UTC run, hour 7). Offline runs have this hour
   only.
+
+## 12. NASA GISTEMP v4 (Temperature layer, Climate)
+
+Checked 2026-12-15, also by the live test (`TemperatureLiveTests`, `Category=Network`) against the real servers.
+
+- Map file: `https://data.giss.nasa.gov/pub/gistemp/gistemp1200_GHCNv4_ERSSTv5.nc.gz`, land and ocean, 25.9 MB gzipped (the
+  live test counted 25,904,760 bytes), 57 MB unpacked. NetCDF classic (`CDF\x01`, which PureHDF cannot read, so the app has its
+  own small reader). `tempanomaly` is int16 (time 1763, lat 90, lon 180), scale 0.01 K, fill 32767, latitudes −89 to 89 and
+  longitudes −179 to 179 (cell centers), monthly from January 1880 to November 2026.
+- Table of global means, used for the card's average and the graph (not worked out from our map):
+  `https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv`, 13 KB.
+- A square's yearly value is the mean of its months and needs at least 9 of 12 (otherwise gray). The year in progress is the
+  mean of the months so far and needs at least three quarters of them; it is always labeled ("2026 so far (Jan–Nov)").
+  Live check: our 2025 map averages +1.199 °C over the globe (cosine-of-latitude weights), NASA's table says +1.190 °C
+  (the test allows 0.02 °C).
+- Checking: the app asks at most once every 24 hours (counted from the last successful check), the table first, in full, then
+  the map with its saved ETag. Only a changed map file downloads again; if only the table changed, the saved maps stay and
+  the means are updated. Nothing is asked for while the Climate view is not open or the daily limit is reached; all bytes
+  count toward the limit. The first download is about 26 MB, shown on the card as "Downloading NASA's record: n of about 26 MB".
+- Kept in `cache\climate\climate.bin` (about 6 MB): only the yearly maps computed from NASA's file, gzip, written under a
+  temporary name and renamed; the time of the last check is in `climate_checked.txt`. The raw file is never kept. A damaged or
+  unknown file is deleted and fetched again, never drawn. NASA recalculates the whole record each month, so a new file
+  replaces every year.
+- Citation (About window, `THIRD-PARTY-NOTICES.txt`): "GISTEMP Team, YYYY: GISS Surface Temperature Analysis (GISTEMP),
+  version 4. NASA Goddard Institute for Space Studies. Dataset accessed YYYY-MM-DD at https://data.giss.nasa.gov/gistemp/.",
+  with the date the saved maps were last changed (the year is that date's), and Lenssen, N., et al., 2024: A GISTEMPv4
+  observational uncertainty ensemble. J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179.
+- Samples: `tests/Samples/gistemp_sample.nc.gz` (the same file cut down to the years 1880, 1881, 2025 and 2026 to November) and
+  `gistemp_global.csv` (NASA's whole table). Offline runs serve these for both URLs, so the record has four years.
 
 ## Spec impact
 

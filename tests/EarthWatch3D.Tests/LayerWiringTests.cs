@@ -30,6 +30,7 @@ using Path = System.Windows.Shapes.Path;
 namespace EarthWatch3D.Tests;
 
 /// <summary>The LayerHost and layers that SceneController builds, in the order that keeps today's drawing order.</summary>
+[Collection(ViewTests.Name)]
 public class LayerWiringTests
 {
     private static readonly DateTime T0 = new(2026, 11, 11, 20, 0, 0, DateTimeKind.Utc);

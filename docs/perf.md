@@ -267,6 +267,26 @@ the plain lookup. The same build's runs differ by up to 2× (a laptop, and proba
 slowest single compose of the shipped version was 175 ms, the first of its nine. If it is ever too slow, the color
 lookup (`ColorScale.Argb`, about 78 ms when measured alone in the first version) is the next thing to speed up.
 
+## Temperature plan, Task 10: a year change and the first opening of Climate
+
+Measured **2026-12-15** (evening, local time), same machine, Release build, not in the app: the Perf test `ClimateYearPerfTests` takes NASA's real maps
+(the four years of the sample file), colors a year's map into an image layer and composes the 4096×2048 globe image with the dark
+coastlines (no borders, no clouds, the light as the app sets it while Temperature is on). That is everything between having the
+maps in memory and the finished image; what WPF then does to show it is not in the figures. Target: under 250 ms each.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~ClimateYearPerf" --logger "console;verbosity=detailed"
+```
+
+| What | Runs | Result |
+|---|---|---|
+| A year change (a composer that has composed before; 18 changes among the four years) | 18 | median **51 ms**, slowest **70 ms** |
+| The first opening of Climate (a new composer, nothing warmed up; the first run of the process also pays for JIT) | 5 | **54 ms** cold, then 36 to 66 ms (median 57 ms) |
+
+Both are well under the 250 ms target. One run of the test on one laptop, with other work on it: the figures of the Now map in
+Task 5 differed by up to 2× from run to run. Reading the saved record the first time Climate is opened (about 30 ms, off the UI
+thread) is not included.
+
 ## Temperature plan, Stage 1 fixes: dark edges with 25,000 flashes
 
 Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `LightningEdgePerfTests` turns a globe

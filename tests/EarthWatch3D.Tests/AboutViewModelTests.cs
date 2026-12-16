@@ -44,6 +44,79 @@ public class AboutViewModelTests
         Assert.Equal("https://registry.opendata.aws/noaa-gfs-bdp-pds/", credit.Url);
     }
 
+    private static string NasaText(AboutViewModel vm) => Assert.Single(vm.Credits, c => c.Text.StartsWith("GISTEMP Team,")).Text;
+
+    [Fact]
+    public async Task NasaIsCreditedAsItAsksWithTheDateOfTheSavedDownload()
+    {
+        var vm = new AboutViewModel(new RecordingLinkOpener(), @"C:\data", false, () => new DateTime(2026, 12, 9, 23, 30, 0, DateTimeKind.Utc));
+        await vm.ClimateDateLoaded;
+        Assert.Equal("GISTEMP Team, 2026: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies. "
+                     + "Dataset accessed 2026-12-09 at https://data.giss.nasa.gov/gistemp/.", NasaText(vm));
+        var credit = Assert.Single(vm.Credits, c => c.Text.StartsWith("GISTEMP Team,"));
+        Assert.Equal("https://data.giss.nasa.gov/gistemp/", credit.Url);
+    }
+
+    [Fact]
+    public async Task TheTeamYearIsTheYearOfTheDownload()
+    {
+        var vm = new AboutViewModel(new RecordingLinkOpener(), @"C:\data", false, () => new DateTime(2027, 1, 2, 3, 0, 0, DateTimeKind.Utc));
+        await vm.ClimateDateLoaded;
+        Assert.StartsWith("GISTEMP Team, 2027: ", NasaText(vm));
+        Assert.Contains("Dataset accessed 2027-01-02 at ", NasaText(vm));
+    }
+
+    [Fact]
+    public async Task WithoutASavedDownloadTheAccessedPartIsLeftOut()
+    {
+        foreach (var vm in new[]
+                 {
+                     Make(),   // no way to ask
+                     new AboutViewModel(new RecordingLinkOpener(), @"C:\data", false, () => null),   // nothing saved
+                     new AboutViewModel(new RecordingLinkOpener(), @"C:\data", false, () => throw new IOException("held")),   // cannot be read
+                 })
+        {
+            await vm.ClimateDateLoaded;
+            var text = NasaText(vm);
+            Assert.StartsWith($"GISTEMP Team, {DateTime.UtcNow.Year}: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies. ", text);
+            Assert.DoesNotContain("accessed", text);
+            Assert.EndsWith("https://data.giss.nasa.gov/gistemp/.", text);
+        }
+    }
+
+    [Fact]
+    public async Task TheDateIsReadOffTheCallingThreadAndTheCreditsAreAnnouncedWhenItArrives()
+    {
+        var gate = new ManualResetEventSlim();
+        int? readOn = null;
+        var vm = new AboutViewModel(new RecordingLinkOpener(), @"C:\data", false, () =>
+        {
+            readOn = Environment.CurrentManagedThreadId;
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return new DateTime(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
+        });
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        // The constructor has returned while the read is still waiting: the window can open without it.
+        Assert.False(vm.ClimateDateLoaded.IsCompleted);
+        Assert.DoesNotContain("accessed", NasaText(vm));
+        gate.Set();
+        await vm.ClimateDateLoaded;
+        Assert.NotEqual(Environment.CurrentManagedThreadId, readOn);
+        Assert.Contains("Dataset accessed 2026-12-09", NasaText(vm));
+        Assert.Contains(nameof(AboutViewModel.Credits), changed);
+    }
+
+    [Fact]
+    public void LenssenEtAlIsCreditedWithItsDoi()
+    {
+        var credit = Assert.Single(Make().Credits, c => c.Text.StartsWith("Lenssen, N., et al., 2024"));
+        Assert.Equal("Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179",
+            credit.Text);
+        Assert.Equal("https://doi.org/10.1029/2023JD040179", credit.Url);
+    }
+
     [Fact]
     public void TheAppAsBuiltCreditsEumetsat()
     {

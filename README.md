@@ -49,8 +49,26 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
   (about 150 MB for a whole week of replay), kept on disk for the 7 days. While it is on, clouds and night shading are
   hidden, so each color always means the same, and flashes, quakes and storms have a dark edge, so they show on every
   color.
+- **Temperature, Climate view** (NASA GISTEMP v4): the card's **Climate** button shows each year since 1880 as its
+  difference from the 1951–1980 average (the card says "Difference from the 1951–1980 average"). **White is the average,
+  blue is cooler, red is warmer, gray is no data.** The scale runs from −4 to +4 °C (−7.2 to +7.2 °F), and a difference is
+  shown with its sign and converted by ×1.8 only (+1.0 °C is +1.8 °F). The time bar is replaced by a year bar: a slider, step
+  buttons and **Play** (4 years a second, about 37 seconds from 1880 to now; from the last year it starts again at 1880). The
+  card shows the year in large type ("2025", or for the year in progress "2026 so far (Jan–Nov)"), NASA's own average for the
+  whole globe that year, and a small graph of it since 1880. Pointing at the globe gives for example "+2.3 °F (+1.3 °C) vs.
+  1951–1980 · 2025 · 52.0°N 3.0°W". The squares are 2° (about 220 km) and are drawn as squares. The colors are not
+  thermometer readings: NASA spreads each station's reading up to 1,200 km, so color does not mean there was a thermometer
+  there (82% of the globe has a full year of data in 1880, 94% in 1950 and 99% in each later year checked). NASA can revise
+  recent months. The app explains no causes and makes no predictions. **Live events are hidden in Climate** (quakes, storms,
+  alerts, lightning, labels, and the Sun and Moon); their buttons keep their settings, and everything comes back with **Now**
+  or when Temperature is switched off, with the time bar as you left it (still live, or at the same replay time). While
+  Climate is open, lightning stops downloading. The first time Climate is opened it downloads about 26 MB, with the progress
+  on the card; after that the app asks NASA at most once a day and downloads again only when NASA has published a new
+  version of the maps. Only the yearly maps are kept on disk (about 6 MB, in `cache\climate`), not NASA's file. If NASA
+  cannot be reached, the saved maps are shown with the date they are from; with none saved the card says so and offers
+  **Try again**.
 - **Data use:** the status bar shows how much has been downloaded today ("Today: 123 MB"). Settings can set a daily
-  limit; when it is reached, lightning and temperature pause and the status bar says so, and the other layers carry on.
+  limit; when it is reached, lightning and temperature (Now and Climate) pause and the status bar says so, and the other layers carry on.
 - **Settings** (gear button): the daily limit, km or miles, and your free EUMETSAT key and secret for MTG lightning. The
   key is stored encrypted for your Windows account.
 - **About** (**i** button): version, credits, licences, the data folder and a button that opens the licence texts.
@@ -125,13 +143,14 @@ with `dotnet test -c Release --filter Category=Perf`.
 ## Diagnostics
 
 These command-line options are for checking the app without a screen capture tool. A bad value for
-`--offline-samples`, `--display-time` or `--look-at` shows a message saying what is wrong, and the app closes.
+`--offline-samples`, `--display-time`, `--look-at` or `--climate-year` shows a message saying what is wrong, and the app closes.
 
 | Option | What it does |
 |---|---|
 | `--snapshot <png path>` | Once the globe image is shown, saves a picture of the window (rendered by the app itself, at the window's DPI) as a PNG and exits. Exit code 1 if saving failed. |
 | `--face-sun` | Once the globe image is shown, turns the camera to the Sun (as the Face Sun button does). With `--snapshot`, the picture is taken after the turn. |
 | `--layers <list>` | Switches the named layers on for this run only (nothing is saved): any of `quakes`, `cyclones`, `alerts`, `eonet`, `coastlines` (or `boundaries`, the same layer: the Boundaries button), `plates`, `lightning`, `clouds`, `temperature`, separated by commas, for example `--layers plates`. |
+| `--climate-year <year>` | Turns Temperature on in its Climate view at that year (1880 up to this year), for this run only (no setting is saved; a record that has to be downloaded is kept as usual). If the record has no map for that year, the nearest year it has is shown, and the log says so. With `--offline-samples` the record has four years: 1880, 1881, 2025 and 2026 to November. A year outside the range shows a message saying what is wrong, and the app closes. |
 | `--look-at <lat,lon>` | Once the globe image is shown, turns the camera at once to look straight down on that point, in degrees (north and east positive), for example `--look-at 10,-165`. |
 | `--delay-ms <N>` | With `--snapshot`: wait N milliseconds before the picture (default 1500). |
 | `--dialog <about\|welcome>` | Once the globe is shown, opens that dialog over the main window. With `--snapshot`, the picture is of the dialog alone (the main window is not saved) and the app then exits. Without `--offline-samples`, closing the Welcome marks it as seen in your real settings. |
@@ -144,7 +163,8 @@ The samples were captured around 19:15–20:30 UTC on 2026-11-11. They hold the 
 off the Washington coast), so offline every alert that names zones is drawn in that one zone: enough to see that
 zones load and draw, not where those alerts really were. The GDACS track and wind areas are Pena's only; the other
 GDACS storms appear as glyphs without tracks. The temperature sample is one later map, valid 2026-12-15 19:00 UTC, so
-`--layers temperature` needs `--display-time 2026-12-15T19:00:00Z`; at any other hour the card says there is no map.
+`--layers temperature` needs `--display-time 2026-12-15T19:00:00Z`; at any other hour the card says there is no map. The
+Climate record needs no time: `--climate-year 2025` shows that year from the four the samples hold.
 
 For example:
 
@@ -202,6 +222,10 @@ measured numbers are in [docs/perf.md](docs/perf.md).
 - **US weather alerts:** [NOAA National Weather Service](https://www.weather.gov/) API, alerts and forecast zones.
 - **Air temperature:** NOAA/NCEP [Global Forecast System (GFS)](https://registry.opendata.aws/noaa-gfs-bdp-pds/), a
   weather model.
+- **Yearly temperature difference:** NASA [GISTEMP](https://data.giss.nasa.gov/gistemp/) v4: GISTEMP Team, 2026: GISS
+  Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies (the About window gives the
+  date the saved data was accessed). Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys.
+  Res. Atmos., 129(17), e2023JD040179, [doi:10.1029/2023JD040179](https://doi.org/10.1029/2023JD040179).
 - **Severe storms:** [NASA EONET](https://eonet.gsfc.nasa.gov/), the Earth Observatory Natural Event Tracker.
 
 The data sources, their URLs and how often they are read are listed in [docs/data-sources.md](docs/data-sources.md).

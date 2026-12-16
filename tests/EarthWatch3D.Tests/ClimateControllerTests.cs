@@ -65,6 +65,7 @@ public class ClimateControllerTests
         public TemperatureViewModel T => Vm.Temperature;
         public ClimateController Controller { get; }
         public IReadOnlyList<string> Warnings => _log.Warnings;
+        public IReadOnlyList<string> Infos => _log.Infos;
         public bool Unreadable { get; set; }
         public TaskCompletionSource? Hold { get; set; }
         public int Reads => Volatile.Read(ref _reads);
@@ -118,6 +119,52 @@ public class ClimateControllerTests
         Assert.Equal((1, 0, runs + 1), (rig.Reads, rig.ReadsOnUi, rig.FeedRuns));   // the feed itself knows when a day has passed
         for (int i = 0; i < 5; i++) rig.Tick();
         Assert.Equal(runs + 1, rig.FeedRuns);
+    });
+
+    private static ClimateRecord FourYears => new(ClimateTestRecords.SampleYears, new DateTime(2026, 12, 9, 8, 0, 0, DateTimeKind.Utc));
+
+    [Fact]
+    public void AYearAskedForAtLaunchIsShownWhenTheRecordArrives() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(FourYears);
+        rig.Controller.StartYear = 1880;
+        await rig.Open();
+        Assert.Equal(1880, rig.T.SelectedYear);
+        Assert.DoesNotContain(rig.Infos, i => i.Contains("nearest"));
+
+        // Asked for once: a view opened again keeps the year the user has moved to.
+        rig.T.SelectedYear = 2025;
+        rig.T.View = TemperatureView.Now;
+        await rig.Open();
+        Assert.Equal(2025, rig.T.SelectedYear);
+    });
+
+    [Fact]
+    public void WhenTheRecordHasNoMapForTheYearTheNearestIsShownAndLogged() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(FourYears);
+        rig.Controller.StartYear = 1900;   // the sample has 1880, 1881, 2025 and 2026
+        await rig.Open();
+        Assert.Equal(1881, rig.T.SelectedYear);
+        var note = Assert.Single(rig.Infos, i => i.Contains("1900"));
+        Assert.Contains("1881", note);
+
+        var late = new Rig(FourYears);
+        late.Controller.StartYear = 2100;   // newer than anything the record has
+        await late.Open();
+        Assert.Equal(2026, late.T.SelectedYear);
+    });
+
+    [Fact]
+    public void AYearAskedForAtLaunchWaitsForTheRecordThatIsDownloaded() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig();   // nothing saved yet
+        rig.Controller.StartYear = 2026;
+        await rig.Open();
+        Assert.False(rig.T.HasRecord);
+        rig.Controller.OnRecordReady(FourYears);
+        Assert.Equal(2026, rig.T.SelectedYear);
+        Assert.Equal("2026 so far (Jan–Nov)", rig.T.YearLabel);
     });
 
     [Fact]

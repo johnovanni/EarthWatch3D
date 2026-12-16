@@ -15,6 +15,7 @@ using EarthWatch3D.Core.Lightning;
 using EarthWatch3D.Core.Lightning.Glm;
 using EarthWatch3D.Core.Lightning.Mtg;
 using EarthWatch3D.Core.Storage;
+using EarthWatch3D.Core.Temperature.Climate;
 using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Feeds;
@@ -80,6 +81,37 @@ public class OfflineSamplesTests
                 await Assert.ThrowsAsync<HttpRequestException>(() => feed.RunOnceAsync(CancellationToken.None));
                 Assert.Null(store.TryGet(clock.UtcNow));
             }
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void ClimateIsWaitedForOnlyWhenTheRunOpensIt()
+    {
+        Assert.False(OfflineSamples.ClimateWanted(null));
+        Assert.True(OfflineSamples.ClimateWanted(1880));
+    }
+
+    [Fact]
+    public async Task OfflineRunServesBothOfNasasFiles()
+    {
+        Assert.Contains("gistemp_sample.nc.gz", OfflineSamples.Files);
+        Assert.Contains("gistemp_global.csv", OfflineSamples.Files);
+        var handler = OfflineSamples.CreateHandler(SamplesDir);
+        using var http = new FeedHttp(AppInfo.UserAgent, handler);
+        var clock = new TestClock(new DateTime(2026, 12, 15, 19, 0, 0, DateTimeKind.Utc));
+        var dir = Path.Combine(Path.GetTempPath(), "ew3d-offline-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new ClimateStore(dir, new RecordingLog());
+            var feed = new ClimateFeed(http, store, clock, () => true, () => false, new RecordingLog());
+            Assert.Equal(FeedRunResult.Ok, await feed.RunOnceAsync(CancellationToken.None));
+            var record = store.Load();
+            Assert.NotNull(record);
+            // The sample has four years: the first two, the last complete one and the year so far.
+            Assert.Equal([1880, 1881, 2025, 2026], record.Years.Select(y => y.Year));
+            Assert.All(record.Years.Where(y => y.Year != 2026), y => Assert.NotNull(y.GlobalMeanC));
+            Assert.Equal(clock.UtcNow, record.DownloadedUtc);
         }
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }

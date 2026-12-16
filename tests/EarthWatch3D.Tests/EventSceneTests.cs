@@ -11,6 +11,7 @@ using HelixToolkit.Wpf;
 
 namespace EarthWatch3D.Tests;
 
+[Collection(ViewTests.Name)]
 public class EventSceneTests
 {
     private static readonly DateTime T = new(2026, 11, 12, 6, 0, 0, DateTimeKind.Utc);

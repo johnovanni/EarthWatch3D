@@ -65,6 +65,12 @@ public sealed class ClimateController
         Update();
     }
 
+    /// <summary>
+    /// The year to show when the first record arrives (<c>--climate-year</c>): the nearest year the record has, said in the log
+    /// if it is not that year. Asked for once; the user's own choices are kept after it.
+    /// </summary>
+    public int? StartYear { get; set; }
+
     /// <summary>The Climate view is open. Safe to read from any thread.</summary>
     public bool Wanted => _wanted;
 
@@ -76,7 +82,7 @@ public sealed class ClimateController
     /// <summary>The feed has saved a record. Kept also when the view has been left meanwhile.</summary>
     public void OnRecordReady(ClimateRecord record)
     {
-        _temperature.Record = record;
+        ShowRecord(record);
         Refresh();
     }
 
@@ -156,8 +162,18 @@ public sealed class ClimateController
             _unreadable = true;
         }
         IsReading = false;
-        if (record is not null && !_temperature.HasRecord) _temperature.Record = record;   // the feed may have been quicker, with a newer one
+        if (record is not null && !_temperature.HasRecord) ShowRecord(record);   // the feed may have been quicker, with a newer one
         Refresh();
+    }
+
+    private void ShowRecord(ClimateRecord record)
+    {
+        _temperature.Record = record;
+        if (StartYear is not { } wanted) return;
+        StartYear = null;
+        _temperature.SelectedYear = wanted;   // the nearest year the record has
+        if (_temperature.SelectedYear != wanted)
+            _log.Info($"--climate-year {wanted}: the record has no map for {wanted}; showing the nearest year, {_temperature.SelectedYear}");
     }
 
     /// <summary>Looks how far the download is (twice a second while there is nothing to show).</summary>

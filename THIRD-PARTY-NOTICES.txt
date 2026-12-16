@@ -187,6 +187,26 @@ Natural Earth (https://www.naturalearthdata.com/), 1:50m coastline and land boun
 lines. Public domain.
 
 --------------------------------------------------------------------------------
+Yearly temperature difference: NASA GISTEMP
+--------------------------------------------------------------------------------
+
+NASA GISS Surface Temperature Analysis (GISTEMP) v4, land and ocean
+(https://data.giss.nasa.gov/gistemp/). NASA asks that it be cited as:
+
+GISTEMP Team, 2026: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA
+Goddard Institute for Space Studies. Dataset accessed YYYY-MM-DD at
+https://data.giss.nasa.gov/gistemp/.
+
+(The year is that of the download, and the About window gives the date the data
+shown was accessed.)
+
+Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble.
+J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179
+
+EarthWatch3D keeps only the yearly maps it computes from NASA's monthly file (the mean
+of the months of each year, shown as the difference from the 1951-1980 average).
+
+--------------------------------------------------------------------------------
 Live data
 --------------------------------------------------------------------------------
 

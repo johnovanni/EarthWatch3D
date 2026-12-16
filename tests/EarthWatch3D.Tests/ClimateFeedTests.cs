@@ -433,6 +433,23 @@ public sealed class ClimateFeedTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDateOfTheSavedDownloadIsTheDateTheMapsLastChangedNotTheLastCheck()
+    {
+        Assert.Null(_store.DownloadedUtc);
+        await Run();
+        var downloaded = _clock.UtcNow;
+        Assert.Equal(downloaded, _store.DownloadedUtc);
+
+        _clock.UtcNow = downloaded.AddDays(2);   // due: both files answer 304, which only moves the time of the check
+        Assert.Equal(FeedRunResult.Ok, await Run());
+        Assert.Equal(_clock.UtcNow, _store.CheckedUtc);
+        Assert.Equal(downloaded, _store.DownloadedUtc);
+
+        File.WriteAllBytes(DataFile, [1, 2, 3]);   // a file that is not one: nothing saved, as for Load
+        Assert.Null(_store.DownloadedUtc);
+    }
+
+    [Fact]
     public async Task ADamagedSavedFileIsDeletedAndFetchedAgainWithoutETags()
     {
         await Run();

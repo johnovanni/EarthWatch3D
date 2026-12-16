@@ -2,6 +2,7 @@ using System.IO;
 using EarthWatch3D.Core.Feeds;
 using EarthWatch3D.Core.Lightning.Glm;
 using EarthWatch3D.Core.Lightning.Mtg;
+using EarthWatch3D.Core.Temperature.Climate;
 using EarthWatch3D.Core.Temperature.Gfs;
 using GlobeCore.Earth;
 using GlobeCore.Earth.Clouds;
@@ -12,7 +13,7 @@ namespace EarthWatch3D.App.Diagnostics;
 
 /// <summary>
 /// The <c>--offline-samples &lt;dir&gt;</c> diagnostic: every feed request is answered from the sample files in
-/// <c>tests\Samples</c> (captured 2026-11-11, about 19:15–20:30 UTC; the temperature map is for 2026-12-15 19:00 UTC), so the app can be checked without a network.
+/// <c>tests\Samples</c> (captured 2026-11-11, about 19:15–20:30 UTC; the temperature map is for 2026-12-15 19:00 UTC; the climate record has four years), so the app can be checked without a network.
 /// Anything not mapped gets a 404, which the feeds treat as a failure.
 /// </summary>
 public static class OfflineSamples
@@ -29,7 +30,7 @@ public static class OfflineSamples
         "nhc_CurrentStorms.json", "nhc_track.kmz", "nhc_cone.kmz", "nhc_best_track.kmz", "nws_active.json", "nws_zone.json", "eonet_storms.json",
         "gibs_viirs_noaa21_truecolor_4096.jpg", "glm_g19_listing.xml", "glm_g19_sample.nc", "glm_g18_sample.nc",
         "eumetsat_token.json", "mtg_search.json", "mtg_lfl_sample.zip", "naturalearth_latest_release.json",
-        "gfs_t2m.grib2",
+        "gfs_t2m.grib2", "gistemp_sample.nc.gz", "gistemp_global.csv",
     ];
 
     /// <summary>
@@ -45,6 +46,9 @@ public static class OfflineSamples
     /// <summary>True when the Temperature layer will be on: saved on, or named by <c>--layers</c> (applied after the feeds are set up).</summary>
     public static bool TemperatureWanted(bool savedOn, IReadOnlyList<string>? layers) =>
         savedOn || layers?.Contains("temperature", StringComparer.OrdinalIgnoreCase) == true;
+
+    /// <summary>True when the run opens the Climate view (<c>--climate-year</c>): the app otherwise opens in Now, where the Climate feed is skipped.</summary>
+    public static bool ClimateWanted(int? climateYear) => climateYear is not null;
 
     /// <summary>True when the lightning layer will be on: saved on, or named by <c>--layers</c> (applied after the feeds are set up).</summary>
     public static bool LightningWanted(bool savedOn, IReadOnlyList<string>? layers) =>
@@ -156,6 +160,11 @@ public static class OfflineSamples
             h.MapText(gfs.Index.ToString(),
                 $"1:0:d=2026121512:TMP:2 m above ground:7 hour fcst:\n2:{map.Length}:d=2026121512:RH:2 m above ground:7 hour fcst:\n");
         }
+
+        // Climate: NASA's two files, cut down. The map file holds four years (1880, 1881, 2025, and 2026 to November) and the
+        // table every year; so a run shows those four years and only those. Neither has an ETag.
+        Map(ClimateFeed.MapUrl.ToString(), "gistemp_sample.nc.gz");
+        Map(ClimateFeed.TableUrl.ToString(), "gistemp_global.csv");
         return h;
     }
 }

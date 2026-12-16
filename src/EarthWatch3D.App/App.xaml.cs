@@ -167,8 +167,10 @@ public partial class App : Application
                 _scheduler?.RunSoon(StatusViewModel.MtgName);
             }
         }
+        // NASA's climate record is kept here, and About reads the date it was downloaded from it (off the UI thread).
+        var climateStore = new ClimateStore(paths.ClimateDir, log);
         var dialogs = new DialogService(() => mainWindow, _settings, credentials, eumetsat.TestAsync, Applied,
-            new ShellLinkOpener(), paths.Root);
+            new ShellLinkOpener(), paths.Root, () => climateStore.DownloadedUtc);
         var vm = main = new MainViewModel(clock, _settings, Dispatcher, dialogs);
         var zones = new ZoneCache(http, paths, wall, log);
         // The feed runs on a pool thread, so it reads the toggle from a field that PropertyChanged keeps up to date.
@@ -215,7 +217,6 @@ public partial class App : Application
             temperature.FeedDisplayTime, () => temperature.HoursAhead, log);
         temperatureFeed.MapReady += (_, hour) => Dispatcher.BeginInvoke(() => temperature.OnMapReady(hour));   // raised on the feed's thread
         // Climate: the yearly maps, shown by the card's other view. Nothing is read or asked for until that is opened.
-        var climateStore = new ClimateStore(paths.ClimateDir, log);
         ClimateFeed? climateFeed = null;
         var climate = new ClimateController(vm, () => climateStore.LoadWithETags().Record, () => _scheduler?.RunSoon(ClimateFeed.FeedName),
             () => meter.LimitReached, () => climateFeed?.DownloadedBytes ?? 0, log);
@@ -259,7 +260,7 @@ public partial class App : Application
                 .Where(f => f != temperatureFeed || OfflineSamples.TemperatureWanted(vm.Layers.ShowTemperature, options.Layers))
                 .Where(f => f != glmEast || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))
                 .Where(f => f is not GlmFeed || f == glmEast)
-                .Where(f => f != climateFeed)   // the app always opens in Now, and there the feed is skipped
+                .Where(f => f != climateFeed || OfflineSamples.ClimateWanted(options.ClimateYear))   // the app opens in Now, where the feed is skipped, unless --climate-year
                 .Where(f => f != mtg || OfflineSamples.LightningWanted(vm.Layers.ShowLightning, options.Layers))
                 .Select(f => f.Name));
             waitForData = async () => { await allOk; await zones.WhenIdleAsync(); };
@@ -288,11 +289,20 @@ public partial class App : Application
                 log.Warn($"--display-time {replayAt:yyyy-MM-ddTHH:mm:ssZ} is outside the last 7 days; showing {vm.DisplayTimeUtc:yyyy-MM-ddTHH:mm:ssZ}");
         }
         if (options.Layers is { } extraLayers) vm.Layers.TurnOnForThisRun(extraLayers);   // --layers: not saved
+        if (options.ClimateYear is { } climateYear)
+        {
+            // Temperature on, for this run only (the layer's saved setting is kept); the year is chosen when the record has been
+            // read or downloaded. The view itself is switched once the window exists (below), as a user's click would.
+            climate.StartYear = climateYear;
+            vm.Layers.TurnOnForThisRun(["temperature"]);
+        }
         Volatile.Write(ref wantClouds, vm.Layers.ShowClouds);
         vm.Tick();   // show real values immediately
         // The scene reports the camera's sub-point in the view state, which the GLM feeds read.
         var window = mainWindow = new MainWindow(vm, store, zones, lightning, view, CurrentBorders(), log);
         if (samplesDir is not null) window.Title += " — SAMPLE DATA (offline)";
+        // After the window: its scene hides today's events and lightning when the view changes, and would miss a change made before it.
+        if (options.ClimateYear is not null) vm.Temperature.View = TemperatureView.Climate;
         // Raised on the feed's thread; the scene is used on the UI thread.
         clouds.ImageReady += (_, image) => Dispatcher.BeginInvoke(() => window.Scene.SetCloudImage(image));
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };

@@ -8,10 +8,13 @@ using GlobeCore.Wpf.Services;
 
 namespace EarthWatch3D.App.Services;
 
-/// <summary>Opens the app's dialogs modally over the main window.</summary>
+/// <summary>
+/// Opens the app's dialogs modally over the main window. <paramref name="climateDownloadedUtc"/> is when the saved NASA record was
+/// downloaded (it reads a file: About calls it off the UI thread).
+/// </summary>
 public sealed class DialogService(Func<Window?> owner, ISettingsStore<AppSettings> settings, EumetsatCredentialStore credentials,
     Func<EumetsatCredentials, CancellationToken, Task<(EumetsatTestResult, string?)>> test, Action<AppSettings> applied,
-    ILinkOpener linkOpener, string dataFolder) : IDialogService
+    ILinkOpener linkOpener, string dataFolder, Func<DateTime?>? climateDownloadedUtc = null) : IDialogService
 {
     public bool ShowSettings()
     {
@@ -38,5 +41,5 @@ public sealed class DialogService(Func<Window?> owner, ISettingsStore<AppSetting
     public WelcomeWindow CreateWelcome() => new(new WelcomeViewModel(settings, this, linkOpener));
 
     /// <summary>The About window, not yet shown (the <c>--dialog about</c> diagnostic shows it without blocking).</summary>
-    public AboutWindow CreateAbout() => new(new AboutViewModel(linkOpener, dataFolder));
+    public AboutWindow CreateAbout() => new(new AboutViewModel(linkOpener, dataFolder, climateDownloadedUtc: climateDownloadedUtc));
 }
