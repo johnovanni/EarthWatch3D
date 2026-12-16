@@ -50,7 +50,10 @@ public class ClimateControllerTests
         }
     }
 
-    private const string Failed = "Couldn't download NASA's record.", Paused = "Paused: daily download limit reached";
+    private const string Failed = "Couldn't download NASA's record. Still trying.", Paused = "Paused: daily download limit reached",
+        Unusable = "NASA's file couldn't be read. The app will look for another.", Showing = "Showing NASA's record from 9 Dec 2026. ",
+        NewerUnusable = Showing + "NASA's newer file couldn't be used; the app will look for another.",
+        NotChecked = Showing + "Not checked today: daily download limit reached.";
     private static string Downloading(int mb) => $"Downloading NASA's record: {mb} of about 26 MB";
 
     private sealed class Rig
@@ -74,12 +77,12 @@ public class ClimateControllerTests
         public bool LimitReached { get; set; }
         public long Bytes { get; set; }
 
-        public Rig(ClimateRecord? saved = null)
+        public Rig(ClimateRecord? saved = null, TimeZoneInfo? zone = null)
         {
             _saved = saved;
             Vm = new MainViewModel(Clock, new FakeSettingsStore());
             Vm.Layers.ShowTemperature = true;
-            Controller = new ClimateController(Vm, Read, () => FeedRuns++, () => LimitReached, () => Bytes, _log);
+            Controller = new ClimateController(Vm, Read, () => FeedRuns++, () => LimitReached, () => Bytes, _log, zone ?? TimeZoneInfo.Utc);
         }
 
         private ClimateRecord? Read()
@@ -255,16 +258,81 @@ public class ClimateControllerTests
     {
         var rig = new Rig(ClimateTestRecords.Full) { LimitReached = true };
         await rig.Open();
+        Assert.Null(rig.T.ClimateMessage);       // not known yet whether a check is due
         rig.Feed(FeedState.Paused);
         rig.Tick();
-        Assert.Equal((null, true), (rig.T.ClimateMessage, rig.T.HasRecord));
+        Assert.Equal((NotChecked, true), (rig.T.ClimateMessage, rig.T.HasRecord));
+        int runs = rig.FeedRuns;
         rig.LimitReached = false;
+        for (int i = 0; i < 3; i++) rig.Tick();
+        Assert.Equal((null, runs + 1), (rig.T.ClimateMessage, rig.FeedRuns));   // the limit was lifted: the check is made now
         rig.Feed(FeedState.Retrying);
         rig.Tick();
-        Assert.Equal("Showing NASA's record from 9 Dec 2026. Couldn't check for a newer one.", rig.T.ClimateMessage);
+        Assert.Equal(Showing + "Couldn't check for a newer one.", rig.T.ClimateMessage);
         Assert.Equal((2025, false, false), (rig.T.ShownYear!.Year, rig.T.CanTryAgain, rig.T.IsClimateLoading));
         rig.Feed(FeedState.Ok);
         Assert.Null(rig.T.ClimateMessage);
+    });
+
+    [Fact]
+    public void AFileOfNasasThatCannotBeUsedIsSaidBesideTheSavedMaps() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig(ClimateTestRecords.Full);
+        await rig.Open();
+        rig.Feed(FeedState.Attention);
+        rig.Tick();
+        Assert.Equal((NewerUnusable, false, false), (rig.T.ClimateMessage, rig.T.CanTryAgain, rig.T.IsClimateLoading));
+        rig.T.View = TemperatureView.Now;
+        Assert.Null(rig.T.ClimateMessage);
+        await rig.Open();
+        Assert.Equal(NewerUnusable, rig.T.ClimateMessage);   // still so until the feed says otherwise
+        rig.Feed(FeedState.Retrying);
+        Assert.Equal(Showing + "Couldn't check for a newer one.", rig.T.ClimateMessage);
+        rig.Feed(FeedState.Attention);
+        rig.Controller.OnRecordReady(ClimateTestRecords.Full);
+        rig.Feed(FeedState.Ok);
+        Assert.Null(rig.T.ClimateMessage);
+
+        rig.T.View = TemperatureView.Now;      // found out after the view was left
+        rig.Feed(FeedState.Attention);
+        rig.Feed(FeedState.Idle);
+        await rig.Open();
+        Assert.Equal(NewerUnusable, rig.T.ClimateMessage);
+    });
+
+    [Fact]
+    public void AFileOfNasasThatCannotBeReadWithNothingSavedIsSaidAndNotAskedForEverySecond() => StaAsync.Run(async () =>
+    {
+        var rig = new Rig();
+        await rig.Open();
+        rig.Bytes = 26_000_000;
+        rig.Controller.Poll();
+        rig.LimitReached = true;       // by this download: the reason there is no map is still the file
+        rig.Feed(FeedState.Attention);
+        Assert.Equal((Unusable, false, false), (rig.T.ClimateMessage, rig.T.CanTryAgain, rig.T.IsClimateLoading));
+        rig.LimitReached = false;
+        await rig.Settled();
+        int runs = rig.FeedRuns;
+        for (int i = 0; i < 5; i++) rig.Tick();
+        Assert.Equal((Unusable, runs), (rig.T.ClimateMessage, rig.FeedRuns));
+
+        rig.Bytes = 0;                 // the next look: first nothing is received, then another file
+        rig.Controller.Poll();
+        Assert.Equal(Unusable, rig.T.ClimateMessage);
+        rig.Bytes = 4_000_000;
+        rig.Controller.Poll();
+        Assert.Equal((Downloading(4), true), (rig.T.ClimateMessage, rig.T.IsClimateLoading));
+    });
+
+    [Fact]
+    public void TheDateOnTheCardIsTheLocalOne() => StaAsync.Run(async () =>
+    {
+        // 02:00 UTC on the 16th is still the evening of the 15th six hours west.
+        var record = ClimateTestRecords.Full with { DownloadedUtc = new DateTime(2026, 12, 16, 2, 0, 0, DateTimeKind.Utc) };
+        var rig = new Rig(record, TimeZoneInfo.CreateCustomTimeZone("west", TimeSpan.FromHours(-6), null, null));
+        await rig.Open();
+        rig.Feed(FeedState.Retrying);
+        Assert.StartsWith("Showing NASA's record from 15 Dec 2026. ", rig.T.ClimateMessage);
     });
 
     [Fact]
@@ -362,6 +430,26 @@ public class ClimateControllerTests
         Assert.Contains("NASA GISTEMP to Nov 2026, checked 15 Dec 2026", StatusViewModel.TooltipFor(w.Statuses[^1]));
         Assert.Equal(2, w.Handler.Requests.Count);
         t.View = TemperatureView.Now;
+    });
+
+    [Fact]
+    public void AnUnreadableFileWithTheRealSchedulerIsDownloadedOnce() => StaAsync.Run(async () =>
+    {
+        using var w = new Wired();
+        var t = w.Vm.Temperature;
+        w.Handler.Serve(ClimateFeed.MapUrl, [1, 2, 3], "\"bad\"");
+        for (int opening = 1; opening <= 3; opening++)
+        {
+            t.View = TemperatureView.Climate;
+            await StaAsync.WaitUntil(() => !w.Controller.IsReading);
+            await w.Scheduler.TickAsync(default);
+            await StaAsync.WaitUntil(() => w.Statuses.LastOrDefault()?.State == FeedState.Attention);
+            Assert.Equal((Unusable, false), (t.ClimateMessage, t.CanTryAgain));
+            t.View = TemperatureView.Now;
+            await w.Scheduler.TickAsync(default);
+            await StaAsync.WaitUntil(() => w.Statuses[^1].State == FeedState.Idle);
+        }
+        Assert.Equal([null, "\"bad\"", "\"bad\""], w.Handler.Requests.Where(r => r.Url == ClimateFeed.MapUrl.ToString()).Select(r => r.IfNoneMatch));
     });
 
     [Fact]

@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>At this size (with the frame and title bar) the Climate card, the tallest, and either bar still fit.</summary>
-    internal const double SmallestWidth = 1010, SmallestHeight = 610;
+    internal const double SmallestWidth = 1010, SmallestHeight = 625;
 
     /// <summary>The window's smallest size: the above, but never more than the screen has room for.</summary>
     internal static Size SmallestSize(Size screen) => new(Math.Min(SmallestWidth, screen.Width), Math.Min(SmallestHeight, screen.Height));

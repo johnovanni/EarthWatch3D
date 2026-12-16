@@ -24,6 +24,12 @@ internal static class ClimateTestRecords
         [.. Enumerable.Range(1880, 147).Select(y => SampleYears.FirstOrDefault(s => s.Year == y) ?? new ClimateYear(y, 12, 12, false, NoMap, null))], Table),
         new DateTime(2026, 12, 9, 8, 0, 0, DateTimeKind.Utc));
 
+    /// <summary>The same with only so many months of 2026 (their map and average are the eleven months': only the labels matter).</summary>
+    public static ClimateRecord WithMonthsOf2026(int months) => Full with
+    {
+        Years = [.. Full.Years.Select(y => y.IsPartial ? y with { Months = months, LastMonth = months } : y)],
+    };
+
     /// <summary>The same up to the end of <paramref name="lastYear"/>.</summary>
     public static ClimateRecord UpTo(int lastYear) => Full with { Years = [.. Full.Years.Where(y => y.Year <= lastYear)] };
 }
@@ -147,15 +153,52 @@ public class ClimateViewModelTests
         Assert.Equal((true, 1880), (vm.IsPlayingYears, vm.SelectedYear));
     }
 
-    [Fact]
-    public void TheWholeRecordPlaysInAbout37Seconds()
+    [Theory, InlineData(2026), InlineData(2025)]   // NASA's file with and without a year in progress
+    public void TheFirstPressOfPlayAfterOpeningPlaysTheWholeRecordInAbout37Seconds(int lastYear)
     {
-        var vm = InClimate();
-        vm.SelectedYear = vm.LastYear;
+        var vm = InClimate(ClimateTestRecords.UpTo(lastYear));
+        Assert.Equal(2025, vm.SelectedYear);
         vm.PlayYearsCommand.Execute(null);
+        Assert.Equal((true, 1880), (vm.IsPlayingYears, vm.SelectedYear));
         int frames = 0;
         for (; vm.IsPlayingYears && frames < 10_000; frames++) vm.Advance(TimeSpan.FromSeconds(1 / 30.0));
         Assert.InRange(frames / 30.0, 36, 37);
+        Assert.Equal(lastYear, vm.SelectedYear);
+    }
+
+    [Theory, InlineData(2024, 2024), InlineData(2025, 1880), InlineData(2026, 1880)]
+    public void PlayAfterAPauseGoesOnUnlessTheLastCompleteYearWasReached(int pausedIn, int playsFrom)
+    {
+        var vm = InClimate();
+        vm.SelectedYear = 2020;
+        vm.PlayYearsCommand.Execute(null);
+        Years(vm, pausedIn - 2020 + (pausedIn < 2026 ? 0.5 : 0));
+        if (vm.IsPlayingYears) vm.PlayYearsCommand.Execute(null);
+        Assert.Equal((false, pausedIn), (vm.IsPlayingYears, vm.SelectedYear));
+        vm.PlayYearsCommand.Execute(null);
+        Assert.Equal((true, playsFrom), (vm.IsPlayingYears, vm.SelectedYear));
+    }
+
+    [Fact]
+    public void AYearOfFewerThanSixMonthsSaysThatSingleMonthsSwingMore()
+    {
+        foreach (var (months, note) in new[]
+                 {
+                     (1, "Only 1 month so far: single months swing more than whole years."),
+                     (2, "Only 2 months so far: single months swing more than whole years."),
+                     (5, "Only 5 months so far: single months swing more than whole years."),
+                     (6, null), (11, null),
+                 })
+        {
+            var vm = InClimate(ClimateTestRecords.WithMonthsOf2026(months));
+            Assert.Null(vm.FewMonthsNote);   // 2025
+            var changed = new List<string?>();
+            vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+            vm.SelectedYear = 2026;
+            Assert.Equal(note, vm.FewMonthsNote);
+            Assert.Contains(nameof(vm.FewMonthsNote), changed);
+        }
+        Assert.Null(new TemperatureViewModel().FewMonthsNote);
     }
 
     [Fact]
@@ -234,7 +277,8 @@ public class ClimateViewModelTests
         Assert.Equal("2025", vm.YearLabel);
         Assert.Equal(("2025", ""), (vm.YearNumber, vm.YearNote));
         Assert.Equal("+2.1 °F (+1.2 °C) vs. 1951–1980 average", vm.GlobalMeanText);
-        Assert.Equal("NASA GISTEMP v4. Color spreads up to 1,200 km from each station.", vm.SourceText);
+        Assert.Equal("NASA GISTEMP v4. Color spreads up to 1,200 km from each station. Air over land and sea ice, surface water over open sea. "
+            + "NASA may revise recent months.", vm.SourceText);
         vm.SelectedYear = 2026;
         Assert.Equal("2026 so far (Jan–Nov)", vm.YearLabel);
         Assert.Equal(("2026", "so far (Jan–Nov)"), (vm.YearNumber, vm.YearNote));

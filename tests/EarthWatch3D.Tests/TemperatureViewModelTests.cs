@@ -302,6 +302,8 @@ public class TemperatureViewModelTests
         Assert.Contains("NOAA GFS", tip);
         Assert.Contains("about 22 MB a day while on", tip);
         Assert.Contains("(about 150 MB for a whole week of replay)", tip);
+        Assert.Contains("about 26 MB the first time and for each newer record", tip);
+        Assert.Contains("A download that has begun is finished and kept, even if you switch Temperature off.", tip);
 
         // The icon is one the Windows symbol font can draw (the app's own font has no pictures, so WPF falls back to it).
         var symbols = new GlyphTypeface(new Uri(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguisym.ttf")));

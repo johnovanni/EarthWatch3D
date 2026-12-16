@@ -10,7 +10,7 @@ namespace EarthWatch3D.App.Views;
 /// <summary>
 /// The small graph on the Climate card: the global average of every year as a line, in °F from the 1951–1980 average (the
 /// brighter line at 0). The year shown has a white dot, with its value above; the year in progress is a
-/// hollow ring, drawn over the dot where they meet. Clicking or
+/// hollow ring, drawn over the dot where they meet, and the same ring stands by its label below. Clicking or
 /// dragging chooses a year.
 /// </summary>
 public sealed class ClimateGraph : FrameworkElement
@@ -74,8 +74,15 @@ public sealed class ClimateGraph : FrameworkElement
 
     // ---------------------------------------------------------------- drawing
 
+    /// <summary>The label at the right end of the years: "2025", or "2026 so far", which also says what the hollow ring is.</summary>
+    internal string LastYearLabel => Points is { Count: > 0 } p ? p[^1].Year.ToString(CultureInfo.InvariantCulture) + (p[^1].IsPartial ? " so far" : "") : "";
+
+    /// <summary>The middle of the small ring left of that label, the same as the year in progress has on the line; null without one.</summary>
+    internal Point? KeyPlace { get; private set; }
+
     protected override void OnRender(DrawingContext dc)
     {
+        KeyPlace = null;
         if (Points is not { Count: > 0 } points) return;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));   // so the mouse finds all of it
         double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
@@ -84,8 +91,11 @@ public sealed class ClimateGraph : FrameworkElement
 
         var range = Range();
         double right = ActualWidth - Right, bottom = ActualHeight - Bottom;
+        // Every degree has a line and a label, or every other one where the labels would touch.
+        int step = Y(0, range) - Y(1, range) >= LabelSize * 1.4 ? 1 : 2;
         for (int f = (int)range.Low; f <= range.High; f++)
         {
+            if (f % step != 0) continue;
             double y = Math.Round(Y(f, range)) + 0.5;   // on whole pixels, so it is sharp
             dc.DrawLine(f == 0 ? Zero : Grid, new Point(Left, y), new Point(right, y));
             var label = Text(f == 0 ? "0" : (f > 0 ? "+" : "−") + Math.Abs(f).ToString(CultureInfo.InvariantCulture) + " °F", Face, LabelSize, TextBrush);
@@ -95,8 +105,14 @@ public sealed class ClimateGraph : FrameworkElement
         dc.DrawText(firstYear, new Point(Left, bottom + 2));
         if (points.Count > 1)
         {
-            var lastYear = Text(points[^1].Year.ToString(CultureInfo.InvariantCulture), Face, LabelSize, TextBrush);
+            var lastYear = Text(LastYearLabel, Face, LabelSize, TextBrush);
             dc.DrawText(lastYear, new Point(ActualWidth - lastYear.Width, bottom + 2));
+            if (points[^1].IsPartial)
+            {
+                var key = new Point(ActualWidth - lastYear.Width - 9, bottom + 3 + lastYear.Height / 2);
+                dc.DrawEllipse(Card, PartYear, key, PartYearRadius, PartYearRadius);
+                KeyPlace = key;
+            }
         }
 
         Point At(ClimatePoint p) => new(X(p.Year), Y(Fahrenheit(p), range));

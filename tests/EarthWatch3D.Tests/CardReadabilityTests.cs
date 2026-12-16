@@ -96,6 +96,7 @@ public class CardReadabilityTests
             content.Arrange(new Rect(0, 0, 440, 900));
             content.UpdateLayout();
             AssertAllLight(content, 10);
+            Assert.Contains("The Climate maps are one download of about 26 MB", string.Join(" ", Descendants(content).OfType<TextBlock>().Select(TextOf)));
             // The key section says what the key is for, and how to remove the key.
             var texts = Descendants(content).OfType<TextBlock>().Select(TextOf).ToList();
             Assert.Contains(EarthWatch3D.App.Rendering.LightningLayer.SettingsKeyNote, texts);
@@ -152,6 +153,7 @@ public class CardReadabilityTests
             AssertAllLight(content, 8);
             var texts = string.Join(" ", Descendants(content).OfType<TextBlock>().Select(TextOf));
             Assert.Contains("Shown for interest, not for safety decisions.", texts);
+            Assert.Contains("its Climate view about 26 MB the first time", texts);
         });
     }
 

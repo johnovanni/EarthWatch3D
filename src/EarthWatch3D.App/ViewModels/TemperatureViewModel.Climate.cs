@@ -27,6 +27,7 @@ public partial class TemperatureViewModel
     [NotifyPropertyChangedFor(nameof(FirstYear)), NotifyPropertyChangedFor(nameof(LastYear))]
     [NotifyPropertyChangedFor(nameof(ShownYear)), NotifyPropertyChangedFor(nameof(SelectedYear)), NotifyPropertyChangedFor(nameof(YearLabel))]
     [NotifyPropertyChangedFor(nameof(YearNumber)), NotifyPropertyChangedFor(nameof(YearNote)), NotifyPropertyChangedFor(nameof(GlobalMeanText))]
+    [NotifyPropertyChangedFor(nameof(FewMonthsNote))]
     [NotifyCanExecuteChangedFor(nameof(PlayYearsCommand)), NotifyCanExecuteChangedFor(nameof(StepYearCommand))]
     private ClimateRecord? _record;
 
@@ -79,6 +80,14 @@ public partial class TemperatureViewModel
         : year.GlobalMeanC is { } c ? TemperatureText.Difference(c) + " vs. 1951–1980 average"
         : "No global average yet";
 
+    /// <summary>
+    /// Said while the year in progress has fewer than 6 months, otherwise null: one month's map is much wilder than a year's, which
+    /// could be taken for news when Play ends on it.
+    /// </summary>
+    public string? FewMonthsNote => ShownYear is { IsPartial: true, Months: < 6 and var months }
+        ? $"Only {months} month{(months == 1 ? "" : "s")} so far: single months swing more than whole years."
+        : null;
+
     /// <summary>A point for every year that has a global average.</summary>
     public IReadOnlyList<ClimatePoint> GraphPoints { get; private set; } = [];
 
@@ -86,13 +95,17 @@ public partial class TemperatureViewModel
     public static string ClimateReading(double celsius, ClimateYear year, GeoPosition place) =>
         (double.IsNaN(celsius) ? "No data" : TemperatureText.Difference(celsius) + " vs. 1951–1980") + " · " + year.Label + " · " + GeoFormat.LatLon(place);
 
-    /// <summary>Plays from the year shown, from the last year from the beginning; or pauses.</summary>
+    /// <summary>
+    /// Plays from the year shown, or pauses. From the last complete year (where the view opens) and from the year in progress it
+    /// plays the whole record: one more year would be over at once.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(HasRecord))]
     private void PlayYears()
     {
+        if (Record is not { } record) return;
         if (IsPlayingYears) { IsPlayingYears = false; return; }
         _yearChosen = true;
-        if (SelectedYear == LastYear) ShowIndex(0);
+        if (_index >= LastComplete(record)) ShowIndex(0);
         _playedTo = SelectedYear;
         IsPlayingYears = true;
     }
@@ -159,5 +172,6 @@ public partial class TemperatureViewModel
         OnPropertyChanged(nameof(YearNumber));
         OnPropertyChanged(nameof(YearNote));
         OnPropertyChanged(nameof(GlobalMeanText));
+        OnPropertyChanged(nameof(FewMonthsNote));
     }
 }

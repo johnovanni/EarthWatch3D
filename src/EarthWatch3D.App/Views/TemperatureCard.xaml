@@ -85,7 +85,7 @@
                                      IsChecked="{Binding ShowsNow}" ToolTip="Air temperature for the time on the time bar"/>
                         <RadioButton x:Name="ClimateButton" Style="{StaticResource ViewButton}" GroupName="TemperatureView" Content="Climate"
                                      IsChecked="{Binding ShowsClimate}"
-                                     ToolTip="Each year since 1880 compared with the 1951–1980 average. The first time it downloads about 26 MB."/>
+                                     ToolTip="Each year since 1880 compared with the 1951–1980 average.&#10;It downloads about 26 MB the first time and for each newer record NASA publishes (about one a month).&#10;A download that has begun is finished and kept, even if you go back to Now."/>
                     </StackPanel>
                 </Border>
             </DockPanel>
@@ -108,10 +108,25 @@
                             <TextBlock x:Name="Year" FontSize="40" FontWeight="SemiBold" Text="{Binding YearNumber}"/>
                             <TextBlock Margin="10,0,0,7" VerticalAlignment="Bottom" FontSize="18" Text="{Binding YearNote}"/>
                         </StackPanel>
-                        <TextBlock Style="{StaticResource Note}" Text="Average of the whole globe"/>
+                        <TextBlock Style="{StaticResource Note}" Text="NASA's global average"/>
                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding GlobalMeanText}"/>
-                        <local:ClimateGraph x:Name="Graph" Margin="0,6,0,0" Height="134" Cursor="Hand"
-                                            Points="{Binding GraphPoints}" SelectedYear="{Binding SelectedYear}"/>
+                        <!-- The line about few months takes its room from the graph, so the card keeps its size when Play reaches that year. -->
+                        <DockPanel Margin="0,6,0,0" Height="120">
+                            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,4" Text="{Binding FewMonthsNote}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Note}">
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding FewMonthsNote}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <local:ClimateGraph x:Name="Graph" Cursor="Hand"
+                                                Points="{Binding GraphPoints}" SelectedYear="{Binding SelectedYear}"/>
+                        </DockPanel>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center" Visibility="{Binding HasRecord, Converter={x:Static local:TrueToCollapsedConverter.Instance}}">
                         <TextBlock Style="{StaticResource Message}" TextAlignment="Center" Text="{Binding ClimateMessage}"/>
@@ -171,7 +186,7 @@
                 </StackPanel>
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Note}" Text="{Binding SourceText}"/>
                 <TextBlock Margin="0,2,0,0" Style="{StaticResource Note}" Text="Live events, clouds and night shading are hidden"/>
-                <!-- With a record shown, only that a check for a newer one failed. That is rare, so it has no room kept for it. -->
+                <!-- With a record shown, only why it may not be NASA's newest. That is rare, so it has no room kept for it. -->
                 <TextBlock Margin="0,4,0,0" Text="{Binding ClimateMessage}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Message}">

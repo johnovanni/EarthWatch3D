@@ -64,7 +64,8 @@ public partial class TemperatureViewModel : ObservableObject
         : "";
 
     public string SourceText => ShowsClimate
-        ? "NASA GISTEMP v4. Color spreads up to 1,200 km from each station."
+        ? "NASA GISTEMP v4. Color spreads up to 1,200 km from each station. Air over land and sea ice, surface water over open sea. "
+            + "NASA may revise recent months."
         : "NOAA GFS weather model, not thermometer readings";
 
     /// <summary>The tooltip at a place on the globe, such as "41 °F (5 °C) · 45.0°N 93.3°W".</summary>

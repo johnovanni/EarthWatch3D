@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using EarthWatch3D.App;
+using EarthWatch3D.App.Controllers;
 using EarthWatch3D.App.ViewModels;
 using EarthWatch3D.App.Views;
 using EarthWatch3D.Core;
@@ -26,7 +27,8 @@ namespace EarthWatch3D.Tests;
 [Collection(ViewTests.Name)]
 public class ClimateCardTests
 {
-    private const string CheckFailed = "Showing NASA's record from 9 Dec 2026. Couldn't check for a newer one.";
+    /// <summary>The longest message with a map on the globe.</summary>
+    private const string LongMessage = "Showing NASA's record from 9 Dec 2026. NASA's newer file couldn't be used; the app will look for another.";
 
     private sealed record Win(Grid Root, MainViewModel Vm)
     {
@@ -93,7 +95,7 @@ public class ClimateCardTests
 
         w.Vm.Temperature.ShowsClimate = true;
         w.Vm.Temperature.SelectedYear = 2026;            // the longest label
-        w.Vm.Temperature.ClimateMessage = CheckFailed;   // the tallest the card gets
+        w.Vm.Temperature.ClimateMessage = LongMessage;   // the tallest the card gets
         w.Layout();
         Assert.True(Shown(yearBar, w.Root) && !Shown(timeBar, w.Root) && !Shown(sunMoon, w.Root));
         Assert.Equal(row, w.Bounds(yearBar));
@@ -115,11 +117,11 @@ public class ClimateCardTests
     {
         // The inside is smaller by Windows' frame and title bar, as 1100 x 720 is 1084 x 681 inside.
         double width = MainWindow.SmallestWidth - 16, height = MainWindow.SmallestHeight - 39;
-        var w = NewWindow(ClimateTestRecords.Full, expanded);
+        var w = NewWindow(ClimateTestRecords.WithMonthsOf2026(1), expanded);
         w.Vm.Layers.ShowTemperature = true;
         w.Vm.Temperature.ShowsClimate = true;
-        w.Vm.Temperature.SelectedYear = 2026;
-        w.Vm.Temperature.ClimateMessage = CheckFailed;
+        w.Vm.Temperature.SelectedYear = 2026;            // with the line about few months
+        w.Vm.Temperature.ClimateMessage = LongMessage;
         w.Vm.Status.DownloadText = "Today: 1.23 GB (limit reached)";
         w.Layout(width, height);
         var (card, bar, strip) = (w.Find("TemperatureCard"), (YearBar)w.Find("YearBar"), w.Find("Strip"));
@@ -178,13 +180,13 @@ public class ClimateCardTests
         w.Vm.Layers.ShowTemperature = true;
         w.Vm.Temperature.ShowsClimate = true;
         w.Vm.Temperature.SelectedYear = 2026;
-        w.Vm.Temperature.ClimateMessage = CheckFailed;
+        w.Vm.Temperature.ClimateMessage = LongMessage;
         w.Layout();
         var card = w.Find("TemperatureCard");
         var texts = Texts(card);
         foreach (var s in new[] { "Now", "Climate", "Difference from the 1951–1980 average", "2026", "so far (Jan–Nov)", w.Vm.Temperature.GlobalMeanText,
-                                  "−7.2", "+7.2", "average", "+4", "Gray: no data", "NASA GISTEMP v4. Color spreads up to 1,200 km from each station.",
-                                  "Live events, clouds and night shading are hidden", CheckFailed })
+                                  "−7.2", "+7.2", "average", "+4", "Gray: no data", "NASA's global average", w.Vm.Temperature.SourceText,
+                                  "Live events, clouds and night shading are hidden", LongMessage })
             Assert.Contains(s, texts.Select(t => t.Text));
         Assert.DoesNotContain(texts, t => t.Text.Contains("NOAA") || t.Text == "Clouds and night shading are hidden" || t.Text == "Try again");
         Assert.True(texts.Single(t => t.Text == "2026").FontSize >= 36);
@@ -197,6 +199,31 @@ public class ClimateCardTests
             Assert.True(t.DesiredSize.Height <= t.RenderSize.Height + t.Margin.Top + t.Margin.Bottom + 0.5, $"'{t.Text}' is cut off below");
         }
         Assert.True(Shown((FrameworkElement)card.FindName("Graph"), card));
+    });
+
+    [Fact]
+    public void TheLineAboutFewMonthsTakesItsRoomFromTheGraphSoTheCardKeepsItsSize() => Sta.Run(() =>
+    {
+        var w = NewWindow(ClimateTestRecords.WithMonthsOf2026(1));
+        var t = w.Vm.Temperature;
+        w.Vm.Layers.ShowTemperature = true;
+        t.ShowsClimate = true;
+        w.Layout();
+        var card = w.Find("TemperatureCard");
+        var graph = (FrameworkElement)card.FindName("Graph");
+        var (size, height) = (card.RenderSize, graph.ActualHeight);
+        Assert.DoesNotContain(Texts(card), x => x.Text.StartsWith("Only "));
+
+        t.SelectedYear = 2026;       // as when Play reaches it
+        w.Layout();
+        var line = Assert.Single(Texts(card), x => x.Text == "Only 1 month so far: single months swing more than whole years.");
+        Assert.True(line.DesiredSize.Height <= line.RenderSize.Height + line.Margin.Top + line.Margin.Bottom + 0.5);
+        Assert.Equal(size, card.RenderSize);
+        Assert.InRange(graph.ActualHeight, 80, height - 10);
+        Assert.False(w.Bounds(line).IntersectsWith(w.Bounds(graph)));
+        t.SelectedYear = 2025;
+        w.Layout();
+        Assert.Equal(height, graph.ActualHeight);
     });
 
     [Fact]
@@ -216,7 +243,7 @@ public class ClimateCardTests
         Assert.Single(Texts(card), x => x.Text == "Downloading NASA's record: 12 of about 26 MB");
         Assert.False(((UIElement)((YearBar)w.Find("YearBar")).FindName("PlayButton")).IsEnabled);
 
-        (t.ClimateMessage, t.CanTryAgain) = ("Couldn't download NASA's record.", true);
+        (t.ClimateMessage, t.CanTryAgain) = (ClimateController.FailedMessage, true);
         w.Layout();
         Assert.True(Shown(tryAgain, card));
         Assert.True(tryAgain.ActualHeight >= 32 && tryAgain.ActualWidth >= 90);
@@ -242,6 +269,7 @@ public class ClimateCardTests
         var (now, climate) = ((RadioButton)card.FindName("NowButton"), (RadioButton)card.FindName("ClimateButton"));
         foreach (var b in new[] { now, climate }) Assert.True(b.ActualHeight >= 32 && b.ActualWidth >= 80, $"{b.Content} is {b.RenderSize}");
         Assert.Equal((true, false), (now.IsChecked, climate.IsChecked));
+        Assert.Contains("A download that has begun is finished and kept, even if you go back to Now.", (string)climate.ToolTip);
         climate.IsChecked = true;
         Assert.True(w.Vm.Temperature.IsClimate);
         Assert.Equal((false, true), (now.IsChecked, climate.IsChecked));
@@ -358,6 +386,23 @@ public class ClimateCardTests
             var middle = PixelAt(graph, part);
             Assert.True(middle.R + middle.G + middle.B < 200, $"the part year's middle is {middle}");
         }
+    });
+
+    [Fact]
+    public void TheGraphsLastYearIsLabeledSoFarWithTheRingThatMarksIt() => Sta.Run(() =>
+    {
+        var graph = NewGraph(FullRecord());
+        Assert.Equal("2026 so far", graph.LastYearLabel);
+        var key = graph.KeyPlace!.Value;
+        Assert.InRange(key.Y, 112, 128);          // in the row of years, left of its label
+        Assert.InRange(key.X, 200, 300);
+        var (r, g, b) = PixelAt(graph, key + new Vector(ClimateGraph.PartYearRadius, 0));
+        Assert.True(b > 120 && b - r > 30, $"{r},{g},{b}");
+        var middle = PixelAt(graph, key);
+        Assert.True(middle.R + middle.G + middle.B < 200, $"{middle}");
+
+        var whole = NewGraph(new TemperatureViewModel { Record = ClimateTestRecords.UpTo(2025) });
+        Assert.Equal(("2025", null), (whole.LastYearLabel, whole.KeyPlace));
     });
 
     [Fact]

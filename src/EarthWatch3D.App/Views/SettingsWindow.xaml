@@ -74,6 +74,8 @@
 
         <TextBlock Style="{StaticResource Label}" Text="Daily download limit (MB, empty = no limit)"/>
         <TextBox Text="{Binding DailyLimitText, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"/>
+        <TextBlock Style="{StaticResource Note}" FontSize="13" Foreground="#C8CDD8"
+                   Text="The Climate maps are one download of about 26 MB. Once begun it is finished, even past the limit."/>
 
         <TextBlock Style="{StaticResource Label}" Text="Distances and speeds"/>
         <StackPanel Orientation="Horizontal">
