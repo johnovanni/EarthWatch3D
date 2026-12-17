@@ -206,18 +206,19 @@ public class AboutViewModelTests
             Assert.True(Uri.TryCreate(c.Url, UriKind.Absolute, out var u) && (u.Scheme is "http" or "https"), c.Url);
     }
 
-    // These two answer 403 to a program, whatever the page: NASA's site for the GIBS link, and the publisher the DOI leads to.
-    private static readonly string[] RefusesPrograms = ["www.earthdata.nasa.gov", "doi.org"];
+    // These answer 403 to a program, whatever the page, though they open in a browser: NASA's site for the GIBS link, the publisher the DOI leads to,
+    // and the Smithsonian's HTML pages (its RSS feed and web services answer normally).
+    private static readonly string[] RefusesPrograms = ["www.earthdata.nasa.gov", "doi.org", "volcano.si.edu"];
 
     /// <summary>The link leads somewhere, as far as a program can tell.</summary>
     private static bool Answers(string url, HttpStatusCode status) =>
         (int)status is >= 200 and < 400 || (status == HttpStatusCode.Forbidden && RefusesPrograms.Contains(new Uri(url).Host));
 
     [Fact]
-    public void OnlyTheTwoSitesThatRefuseProgramsMayAnswer403()
+    public void OnlyTheSitesThatRefuseProgramsMayAnswer403()
     {
         var urls = Make(mtg: true).Credits.Select(c => c.Url).ToList();
-        Assert.Equal(2, urls.Count(u => Answers(u, HttpStatusCode.Forbidden)));
+        Assert.Equal(4, urls.Count(u => Answers(u, HttpStatusCode.Forbidden)));
         Assert.All(urls, u => Assert.True(Answers(u, HttpStatusCode.OK) && !Answers(u, HttpStatusCode.NotFound) && !Answers(u, 0)));
     }
 

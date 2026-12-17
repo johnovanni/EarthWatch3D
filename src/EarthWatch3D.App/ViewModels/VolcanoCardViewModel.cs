@@ -81,7 +81,7 @@ public sealed partial class VolcanoCardViewModel : ObservableObject
             lines.Add($"Weekly report for {VolcanoText.ReportDates(week.From, week.To)}");
             lines.Add("Smithsonian / USGS");
             if (DateOnly.FromDateTime(displayUtc) > week.To.AddDays(OldAfterDays))
-                lines.Add("No newer report yet. Smithsonian publishes one each Wednesday.");
+                lines.Add("The Smithsonian's feed has no newer report yet; their website may have one.");
             if (v.ReportCheckFailing)
                 lines.Add(v.ReportCheckedUtc is { } ok
                     ? $"Could not check for a newer report since {Time(ok, nowUtc)}. Still trying."

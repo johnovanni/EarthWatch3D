@@ -65,7 +65,7 @@ plain text (paragraphs kept), its "Source:" line, and links to the Smithsonian v
 **Card**: a small card while the layer is on, at the bottom left (stacked above the Temperature card when both are on):
 - "Volcanoes", then "Weekly report for 26 Nov–2 Dec 2026" and (a separate line, so it does not wrap on the 350 px card) "Smithsonian / USGS".
 - "US alerts: 1 Watch, 2 Advisory" (or "No US volcano above normal").
-- When the newest report is more than 10 days old: "No newer report yet. Smithsonian publishes one each Wednesday."
+- When the newest report is more than 10 days old: "The Smithsonian's feed has no newer report yet; their website may have one."
 - When a source could not be checked: "Could not check for a newer report since 14:05 UTC. Still trying."
 
 ## 4. Data

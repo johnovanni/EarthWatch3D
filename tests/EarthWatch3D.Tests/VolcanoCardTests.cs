@@ -97,7 +97,7 @@ public sealed class VolcanoCardTests
         Assert.DoesNotContain(r.Lines, l => l.StartsWith("No newer"));
         r.Clock.UtcNow = new DateTime(2026, 12, 13, 0, 1, 0, DateTimeKind.Utc);   // 11 days
         r.Vm.Tick();
-        Assert.Contains("No newer report yet. Smithsonian publishes one each Wednesday.", r.Lines);
+        Assert.Contains("The Smithsonian's feed has no newer report yet; their website may have one.", r.Lines);
     }
 
     [Fact]
