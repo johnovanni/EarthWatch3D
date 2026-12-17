@@ -29,8 +29,8 @@ namespace EarthWatch3D.App.Controllers;
 /// <summary>
 /// Owns the 3D scene. Once the globe image is loaded it builds GlobeCore's <see cref="LayerHost"/> (the globe image,
 /// recomposed every minute so the day/night line moves; hover and click picking) with EarthWatch3D's layers: clouds,
-/// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
-/// arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors; while its
+/// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; volcanoes, event labels and
+/// the Sun/Moon arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors; while its
 /// Climate view is open, only the year's map and the lines are drawn. It
 /// wires the view model to the host and the layers, and keeps the camera rules, input and animation, and the window and
 /// power events.
@@ -65,6 +65,7 @@ public sealed class SceneController
     private readonly EventsSceneLayer _events;
     private readonly LightningSceneLayer _lightning;
     private readonly EventLabelsOverlayLayer _labels;
+    private readonly VolcanoOverlayLayer _volcanoes;
     private LayerHost? _host;
     private LinesImageLayer? _lines;
     private CloudsImageLayer? _clouds;
@@ -114,6 +115,7 @@ public sealed class SceneController
         _events = new EventsSceneLayer(viewport, vm, store, zones, () => _areas?.Request(), window.Dispatcher);
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
         _labels = new EventLabelsOverlayLayer(_events, overlay);
+        _volcanoes = new VolcanoOverlayLayer(vm, overlay, window.Dispatcher) { IsVisible = vm.Layers.ShowVolcanoes };
         SetOverTemperature(vm.Temperature.IsOn);
         SwitchView();   // the layers start shown, as in Now
 
@@ -230,7 +232,7 @@ public sealed class SceneController
         host.HoverBlockers.Add(_card);
         foreach (var b in HoverBlockers) host.HoverBlockers.Add(b);
         // Scene layers are added in draw order (WPF draws 3D children in order): globe, events, lightning, markers.
-        foreach (var layer in new GlobeLayer[] { _clouds, _temperature, _areas, _lines, _events, _lightning, _markers, _labels, _arrows })
+        foreach (var layer in new GlobeLayer[] { _clouds, _temperature, _areas, _lines, _events, _lightning, _markers, _volcanoes, _labels, _arrows })
             host.Add(layer);
         host.FirstComposeDisplayed += OnFirstComposeDisplayed;
         host.WhenFirstComposeDisplayed.ContinueWith(t => _firstCompose.TrySetException(t.Exception!.InnerExceptions),
@@ -327,10 +329,14 @@ public sealed class SceneController
     {
         _events.IsVisible = _labels.IsVisible = _lightning.IsVisible = _markers.IsVisible = _arrows.IsVisible = show;
         _areas?.IsVisible = show;
+        ShowVolcanoes();
     }
 
+    // The Volcanoes switch, outside the Climate view.
+    private void ShowVolcanoes() => _volcanoes.IsVisible = _vm.Layers.ShowVolcanoes && !_inClimate;
+
     private void SetOverTemperature(bool on) =>
-        _events.OverTemperature = _lightning.OverTemperature = _labels.OverTemperature = _arrows.OverTemperature = on;
+        _events.OverTemperature = _lightning.OverTemperature = _volcanoes.OverTemperature = _labels.OverTemperature = _arrows.OverTemperature = on;
 
     // ---------------------------------------------------------------- the reading under a resting pointer
 
@@ -357,6 +363,7 @@ public sealed class SceneController
     {
         if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) SetOverTemperature(_vm.Temperature.IsOn);   // layers made with the controller
         if (e.PropertyName == nameof(TemperatureViewModel.IsClimate)) SwitchView();
+        if (e.PropertyName == nameof(LayersViewModel.ShowVolcanoes)) ShowVolcanoes();
         if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
@@ -542,7 +549,7 @@ public sealed class SceneController
         _vm.Display.PropertyChanged -= OnDisplaySettingChanged;
         _vm.Temperature.PropertyChanged -= OnDisplaySettingChanged;
         if (_watchedBoundaries is { } boundaries) boundaries.Changed -= OnBoundariesChanged;
-        _arrows.Close(); _markers.Close(); _events.Close(); _lightning.Close(); _areas?.Close();
+        _arrows.Close(); _markers.Close(); _events.Close(); _lightning.Close(); _volcanoes.Close(); _areas?.Close();
         // Before the rasterizer: a cancelled build is then seen as "closed", not logged as an error. A disposed host
         // raises no more events.
         _host?.Dispose();

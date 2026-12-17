@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EarthWatch3D.Core.Events;
 using EarthWatch3D.Core.Geo;
+using EarthWatch3D.Core.Volcanoes;
 using GlobeCore.Geo;
 using UnitFormat = GlobeCore.Geo.Units;
 
@@ -35,7 +36,12 @@ public sealed partial class SelectionViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<(string Label, string Value)> _lines = NoLines;
     [ObservableProperty] private string _description = "";
     [ObservableProperty] private Uri? _link;
+    /// <summary>A second link: a volcano's USGS notice (null when there is none).</summary>
+    [ObservableProperty] private Uri? _moreLink;
     [ObservableProperty] private bool _isOpen;
+
+    /// <summary>The second link's words.</summary>
+    public string MoreLinkText => "USGS notice";
 
     public void Select(EarthEvent? e)
     {
@@ -43,8 +49,14 @@ public sealed partial class SelectionViewModel : ObservableObject
         IsOpen = e is not null;
         Title = e is null ? "" : TitleFor(e);
         Lines = e is null ? NoLines : LinesFor(e, _nowUtc(), _units());
-        Description = e is WeatherAlert a ? Truncate(a.Description) : "";
+        Description = e switch
+        {
+            WeatherAlert a => Truncate(a.Description),
+            VolcanoMarker v => v.Report?.Summary ?? "",   // the whole summary, as sent; the panel scrolls
+            _ => "",
+        };
         Link = e?.Link;
+        MoreLink = e is VolcanoMarker { Alert: { } alert } ? alert.NoticeUrl : null;
     }
 
     [RelayCommand]
@@ -61,10 +73,24 @@ public sealed partial class SelectionViewModel : ObservableObject
             CycloneAdvisory => v.Cyclones.FirstOrDefault(c => Same(c, s)),
             WeatherAlert => v.Alerts.FirstOrDefault(a => Same(a, s)),
             EonetStorm => v.Eonet.Select(x => x.Storm).FirstOrDefault(x => Same(x, s)),
+            VolcanoMarker => s,   // not an event the events layer shows: the Volcanoes layer keeps it current (FollowVolcanoes)
             _ => null,
         };
         if (now is null) Select(null);
         else Select(now);   // also rebuilds the lines, whose relative ages move with the display time
+    }
+
+    /// <summary>
+    /// The Volcanoes layer's markers have been worked out again (empty when it is hidden): a selected volcano shows its newer
+    /// marker, and the panel closes if it is no longer on the map. Anything else selected is left alone.
+    /// </summary>
+    public void FollowVolcanoes(IReadOnlyList<VolcanoMarker> shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        if (Selected is not VolcanoMarker s) return;
+        var now = shown.FirstOrDefault(m => m.Id == s.Id);
+        if (now is null) Select(null);
+        else if (!now.Equals(s)) Select(now);
     }
 
     private static bool Same(EarthEvent a, EarthEvent b) => a.Source == b.Source && a.Id == b.Id;
@@ -117,6 +143,8 @@ public sealed partial class SelectionViewModel : ObservableObject
                     ("Last fix", fix is null ? "unknown" : TimeWithAge(fix.TimeUtc, nowUtc)),
                     ("Source", "NASA EONET"),
                 ];
+            case VolcanoMarker v:
+                return VolcanoText.DetailLines(v);
             default:
                 return [("Time", TimeWithAge(e.TimeUtc, nowUtc))];
         }
@@ -139,6 +167,8 @@ public sealed partial class SelectionViewModel : ObservableObject
                 return $"{a.EventType} · until " + (end.Date == nowUtc.Date
                     ? end.ToString("HH:mm", CultureInfo.InvariantCulture) + " UTC"
                     : Utc(end)) + EndNote(a);
+            case VolcanoMarker v:
+                return VolcanoText.HoverText(v);
             case EonetStorm s:
                 return s.Title + (EventVisibility.FixAt(s, nowUtc)?.WindKt is { } fw ? $" · {Num(fw, 0)} kt" : "");
             default:
@@ -180,6 +210,7 @@ public sealed partial class SelectionViewModel : ObservableObject
         EventSource.Nhc => "NHC",
         EventSource.Usgs => "USGS",
         EventSource.Nws => "NWS",
+        EventSource.Volcano => "Smithsonian / USGS",
         _ => "NASA EONET",
     };
 

@@ -21,6 +21,8 @@ public partial class LayersViewModel : ObservableObject
     [ObservableProperty] private bool _showClouds;
     /// <summary>The Temperature layer's switch; <see cref="TemperatureViewModel.IsOn"/> follows it.</summary>
     [ObservableProperty] private bool _showTemperature;
+    /// <summary>The Volcanoes layer: this week's erupting volcanoes and the US volcano alerts.</summary>
+    [ObservableProperty] private bool _showVolcanoes;
     /// <summary>The clouds legend's line saying which day the image is from; set by the scene.</summary>
     [ObservableProperty] private string _cloudsLegend = "No image yet.";
     /// <summary>
@@ -30,6 +32,8 @@ public partial class LayersViewModel : ObservableObject
     [ObservableProperty] private string _boundariesLegend = "Borders: loading.";
     /// <summary>The lightning legend's per-sensor lines; refreshed by the scene every second.</summary>
     [ObservableProperty] private string _lightningLegend = "";
+    /// <summary>The Volcanoes legend's line naming the weekly report shown; set by the layer.</summary>
+    [ObservableProperty] private string _volcanoesLegend = "No weekly report yet.";
     /// <summary>The strip shows text labels beside its icons.</summary>
     [ObservableProperty] private bool _isExpanded;
 
@@ -46,6 +50,7 @@ public partial class LayersViewModel : ObservableObject
         _showLightning = s.ShowLightning;
         _showClouds = s.ShowClouds;
         _showTemperature = s.ShowTemperature;
+        _showVolcanoes = s.ShowVolcanoes;
         _isExpanded = s.LayerStripExpanded;
     }
 
@@ -65,6 +70,7 @@ public partial class LayersViewModel : ObservableObject
     partial void OnShowLightningChanged(bool value) => Save("lightning");
     partial void OnShowCloudsChanged(bool value) => Save("clouds");
     partial void OnShowTemperatureChanged(bool value) => Save("temperature");
+    partial void OnShowVolcanoesChanged(bool value) => Save("volcanoes");
     partial void OnIsExpandedChanged(bool value) => Save(null);
 
     // Layers turned on for this run only (--layers) and the saved value each must keep until the user toggles it.
@@ -73,8 +79,8 @@ public partial class LayersViewModel : ObservableObject
 
     /// <summary>
     /// Switches the named layers on for this run only (the <c>--layers</c> diagnostic): their saved values are kept, so nothing
-    /// persists unless the user toggles that layer. Names: quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds,
-    /// temperature
+    /// persists unless the user toggles that layer. Names: quakes, cyclones, alerts, eonet, volcanoes, coastlines, plates, lightning,
+    /// clouds, temperature
     /// (as <see cref="Diagnostics.LaunchOptions.CanonicalLayer"/> gives them: --layers boundaries arrives here as coastlines).
     /// </summary>
     public void TurnOnForThisRun(IEnumerable<string> names)
@@ -88,7 +94,7 @@ public partial class LayersViewModel : ObservableObject
                 {
                     "quakes" => ShowQuakes, "cyclones" => ShowCyclones, "alerts" => ShowAlerts,
                     "eonet" => ShowEonet, "coastlines" => ShowCoastlines, "plates" => ShowPlates, "lightning" => ShowLightning,
-                    "clouds" => ShowClouds, "temperature" => ShowTemperature, _ => null,
+                    "clouds" => ShowClouds, "temperature" => ShowTemperature, "volcanoes" => ShowVolcanoes, _ => null,
                 };
                 if (saved is null) continue;
                 _transient.TryAdd(n, saved.Value);
@@ -103,6 +109,7 @@ public partial class LayersViewModel : ObservableObject
                     case "lightning": ShowLightning = true; break;
                     case "clouds": ShowClouds = true; break;
                     case "temperature": ShowTemperature = true; break;
+                    case "volcanoes": ShowVolcanoes = true; break;
                 }
             }
         }
@@ -125,6 +132,7 @@ public partial class LayersViewModel : ObservableObject
             ShowLightning = P("lightning", ShowLightning),
             ShowClouds = P("clouds", ShowClouds),
             ShowTemperature = P("temperature", ShowTemperature),
+            ShowVolcanoes = P("volcanoes", ShowVolcanoes),
             LayerStripExpanded = IsExpanded,
         });
     }

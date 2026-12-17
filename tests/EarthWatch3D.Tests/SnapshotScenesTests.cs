@@ -54,7 +54,7 @@ public class SnapshotScenesTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{ "scenes": [ { "name": "a", "displayTimeUtc": "2026-11-11T20:00:00Z", "layers": ["volcanoes"] } ] }""")]
+    [InlineData("""{ "scenes": [ { "name": "a", "displayTimeUtc": "2026-11-11T20:00:00Z", "layers": ["rivers"] } ] }""")]
     [InlineData("""{ "scenes": [ { "name": "a", "displayTimeUtc": "2026-11-11T20:00:00Z" }, { "name": "a", "displayTimeUtc": "2026-11-11T20:00:00Z" } ] }""")]
     [InlineData("""{ "scenes": [ { "name": "a", "displayTimeUtc": "yesterday" } ] }""")]
     [InlineData("""{ "scenes": [ { "name": "a", "displayTimeUtc": "2026-11-11T20:00:00" } ] }""")]
