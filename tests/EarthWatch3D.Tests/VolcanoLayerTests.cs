@@ -239,6 +239,55 @@ public sealed class VolcanoLayerTests
                      + " · US alerts as of 12:00 UTC; could not check since", Tip());
     });
 
+    [Fact]
+    public void AUsVolcanoSaysWhenItsAlertIsUnknownOrNotCheckedYet() => Sta.Run(() =>
+    {
+        const string sitkinBase = "Great Sitkin, United States · Continuing eruptive activity · report for 26 Nov–2 Dec 2026";
+        var clock = new TestClock(Now);
+        var store = new VolcanoStore(clock, VolcanoList.Bundled, null, new RecordingLog());
+        store.AddReport(SampleReport());
+        var vm = new MainViewModel(clock, new FakeSettingsStore(), volcanoes: store);
+        var layer = new VolcanoOverlayLayer(vm, NewCanvas(), Dispatcher.CurrentDispatcher);
+        var alaska = Over(new GeoPosition(52, -176));
+        var japan = Over(new GeoPosition(31, 131));
+        string Tip(Projector p, int vnum)
+        {
+            var m = layer.View.Markers.Single(x => x.Vnum == vnum);
+            return layer.HitTest(ScreenOf(p, m.Location), p, hover: true)!.Tooltip;
+        }
+
+        // Never checked: a US volcano says so; one abroad has no US alert to speak of.
+        Assert.Equal(AlertsState.NotYetChecked, layer.View.AlertsState);
+        Assert.Equal(sitkinBase + " · US alerts not checked yet", Tip(alaska, GreatSitkin));
+        Assert.Equal(Hover(Marker(Aira)), Tip(japan, Aira));
+
+        // Checked, then nothing for over 24 hours: unknown, with when it was last checked.
+        store.AddAlerts(SampleAlerts());
+        clock.UtcNow = Now.AddHours(25);
+        layer.Refresh();
+        Assert.Equal(AlertsState.Unknown, layer.View.AlertsState);
+        Assert.Equal(sitkinBase + " · US alert unknown: could not check since 17 Dec 12:00 UTC", Tip(alaska, GreatSitkin));
+        Assert.Equal(Hover(Marker(Aira)), Tip(japan, Aira));
+    });
+
+    [Fact]
+    public void AReplayWhenTheAlertsWereNotCheckedSaysNothingAboutLevels() => Sta.Run(() =>
+    {
+        var clock = new TestClock(Now);
+        var store = FilledStore(clock);
+        clock.UtcNow = Now.AddHours(5);
+        store.AddAlerts(SampleAlerts());   // the app was closed in between
+        var vm = new MainViewModel(clock, new FakeSettingsStore(), volcanoes: store);
+        var layer = new VolcanoOverlayLayer(vm, NewCanvas(), Dispatcher.CurrentDispatcher);
+        vm.Timeline.ReplayAt(Now.AddHours(3));
+        Assert.Equal(AlertsState.NotCheckedThen, layer.View.AlertsState);
+        Assert.Equal(23, layer.View.Markers.Count);   // no alert-only marker
+        var alaska = Over(new GeoPosition(52, -176));
+        var sitkin = layer.View.Markers.Single(m => m.Vnum == GreatSitkin);
+        Assert.Equal("Great Sitkin, United States · Continuing eruptive activity · report for 26 Nov–2 Dec 2026",
+            layer.HitTest(ScreenOf(alaska, sitkin.Location), alaska, hover: true)!.Tooltip);
+    });
+
     // ---------------------------------------------------------------- the markers
 
     [Fact]
@@ -512,10 +561,15 @@ public sealed class VolcanoLayerTests
         key.UpdateLayout();
         var tip = string.Join(" ", key.Children.OfType<FrameworkElement>()
             .SelectMany(e => e is Panel p ? p.Children.OfType<TextBlock>() : e is TextBlock t ? [t] : []).Select(t => t.Text));
-        foreach (var words in new[] { "new eruptive activity", "continuing eruptive activity", "yellow (Advisory)", "orange (Watch)",
-                                      "red (Warning)", "gray", "not in this week's report", "Smithsonian Institution",
+        foreach (var words in new[] { "new eruptive activity", "continuing eruptive activity",
+                                      "Ring: the USGS aviation color code (yellow, orange or red).",
+                                      "The alert level (Advisory, Watch, Warning) is on the card and when you point at the volcano.",
+                                      "gray", "not in the newest weekly report", "Volcanoes in the newest weekly report", "Smithsonian Institution",
                                       "USGS Volcano Hazards Program", "Weekly report for 26 Nov–2 Dec 2026 (Smithsonian / USGS)." })
             Assert.True(tip.Contains(words, StringComparison.Ordinal), $"'{words}' is not in the key: {tip}");
+        // The ring is the aviation color code, which is independent of the alert level (WATCH / RED is possible): no pairing.
+        foreach (var words in new[] { "yellow (Advisory)", "orange (Watch)", "red (Warning)", "this week's" })
+            Assert.False(tip.Contains(words, StringComparison.Ordinal), $"'{words}' is in the key: {tip}");
 
         // The icon is one the Windows symbol font can draw, as the other buttons' are.
         var symbols = new GlyphTypeface(new Uri(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguisym.ttf")));

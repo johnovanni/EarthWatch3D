@@ -177,16 +177,22 @@ public sealed class VolcanoOverlayLayer : OverlayLayer, IPickable
     }
 
     /// <summary>
-    /// The hover line. While the USGS checks fail, a US volcano also says when the alerts were last checked: its alert, or
-    /// its having none, is as old as that check.
+    /// The hover line. A US volcano also says what is known of its USGS alert when that is not a current check: while the
+    /// checks fail, when the alerts were last checked (its alert, or its having none, is as old as that check); when the
+    /// alerts are unknown (live, no success for over 24 hours), since when; before the first check, that it has not been
+    /// checked. In a replay when the alerts were not checked, nothing is said about levels (the card says why).
     /// </summary>
     private string HoverText(VolcanoMarker m)
     {
         var text = VolcanoText.HoverText(m);
-        bool usAlertKnown = m.Alert is not null || m.Country == UnitedStates;
-        if (usAlertKnown && _view is { AlertsState: AlertsState.Stale, AlertsCheckedUtc: { } at })
-            text += " · " + VolcanoText.AlertsAsOf(at, _vm.NowUtc);
-        return text;
+        if (m.Alert is null && m.Country != UnitedStates) return text;
+        return _view.AlertsState switch
+        {
+            AlertsState.Stale when _view.AlertsCheckedUtc is { } at => text + " · " + VolcanoText.AlertsAsOf(at, _vm.NowUtc),
+            AlertsState.Unknown => text + " · " + VolcanoText.AlertUnknown(_view.AlertsCheckedUtc),
+            AlertsState.NotYetChecked => text + " · " + VolcanoText.AlertsNotCheckedYet,
+            _ => text,
+        };
     }
 
     // ---------------------------------------------------------------- inputs

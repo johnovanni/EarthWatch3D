@@ -100,6 +100,9 @@ public sealed partial class VolcanoCardViewModel : ObservableObject
                 if (v.AlertsCheckFailing) lines.Add("Could not check US volcano alerts yet. Still trying.");
                 else if (v.Week is not null) lines.Add("Loading US volcano alerts…");   // with no report, the line above already says loading
                 break;
+            case AlertsState.NotCheckedThen:
+                lines.Add(VolcanoText.AlertsNotCheckedThen);
+                break;
             case AlertsState.Unknown:
                 lines.Add(v.AlertsCheckedUtc is { } at
                     ? $"US volcano alerts unknown: could not check since {at.ToString("d MMM HH:mm", Invariant)} UTC."

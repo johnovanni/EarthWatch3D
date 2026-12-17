@@ -8,20 +8,31 @@ using GlobeCore.Time;
 namespace EarthWatch3D.Core.Volcanoes;
 
 /// <summary>
-/// Keeps the weekly reports (56 days) and the USGS alert snapshots (8 days, plus the newest older one as the baseline),
-/// saves them to its own file, and answers "what is shown at this display time". Thread-safe like
-/// <see cref="EventStore"/>: writers serialise on one lock, readers read an immutable state.
+/// Keeps the weekly reports (56 days, and always the newest week however old) and the USGS alert snapshots (8 days, plus
+/// the newest older one as the baseline), saves them to its own file, and answers "what is shown at this display time".
+/// Thread-safe like <see cref="EventStore"/>: writers serialize on one lock, readers read an immutable state.
 /// </summary>
+/// <remarks>
+/// Weeks are ordered by the week's end, then by publication time, so an older week sent again never takes the newest's
+/// place. A snapshot keeps the time of its last successful check (<c>ConfirmedUtc</c>): a replay more than
+/// <see cref="AlertsConfirmedFor"/> after it, before the next snapshot, did not check the alerts then (the app was not
+/// running, or could not reach USGS), and shows none. An identical check after such a gap starts a new snapshot, so the gap
+/// stays visible.
+/// </remarks>
 public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, IAppLog log)
 {
     public static readonly TimeSpan AlertsStaleAfter = TimeSpan.FromHours(24);
+
+    /// <summary>How long after a successful check a replay still trusts it (the alerts are checked every 30 minutes).</summary>
+    public static readonly TimeSpan AlertsConfirmedFor = TimeSpan.FromHours(1);
     private static readonly TimeSpan ReportRetention = TimeSpan.FromDays(56);
     private static readonly TimeSpan SnapshotRetention = TimeSpan.FromDays(8);
     private const int FileVersion = 1;
 
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, WriteIndented = false };
 
-    private sealed record AlertSnapshot(DateTime AtUtc, IReadOnlyList<UsgsAlert> Alerts);
+    /// <param name="ConfirmedUtc">The last successful check that found these alerts (the first is <paramref name="AtUtc"/>).</param>
+    private sealed record AlertSnapshot(DateTime AtUtc, IReadOnlyList<UsgsAlert> Alerts, DateTime ConfirmedUtc);
 
     private sealed record State(IReadOnlyList<WeeklyReport> Reports, IReadOnlyList<AlertSnapshot> Snapshots,
         DateTime? ReportCheckedUtc, bool ReportFailing, DateTime? AlertsCheckedUtc, bool AlertsFailing)
@@ -32,7 +43,8 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
     private sealed record SavedFile(int Version, DateTime? ReportCheckedUtc, DateTime? AlertsCheckedUtc,
         List<WeeklyReport> Reports, List<SavedSnapshot> Snapshots);
 
-    private sealed record SavedSnapshot(DateTime AtUtc, List<UsgsAlert> Alerts);
+    /// <param name="ConfirmedUtc">Null in files written before it was kept: then <paramref name="AtUtc"/>.</param>
+    private sealed record SavedSnapshot(DateTime AtUtc, List<UsgsAlert> Alerts, DateTime? ConfirmedUtc = null);
 
     private readonly object _gate = new();
     private volatile State _state = State.Empty;
@@ -58,8 +70,8 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
             else if (Problem(saved) is { } problem)
                 log.Warn($"Volcano file {Path.GetFileName(file)} is damaged ({problem}); starting empty");
             else
-                loaded = new State([.. saved.Reports.OrderBy(r => r.PublishedUtc)],
-                    [.. saved.Snapshots.OrderBy(s => s.AtUtc).Select(s => new AlertSnapshot(s.AtUtc, s.Alerts))],
+                loaded = new State(Ordered(saved.Reports),
+                    [.. saved.Snapshots.OrderBy(s => s.AtUtc).Select(s => new AlertSnapshot(s.AtUtc, s.Alerts, Later(s.ConfirmedUtc, s.AtUtc)))],
                     saved.ReportCheckedUtc, false, saved.AlertsCheckedUtc, false);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
@@ -103,13 +115,23 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
             log.Warn($"Volcano {i.Vnum} ({i.Name}) has no position in the list or the report; not drawn");
         Write(s =>
         {
-            var reports = s.Reports.Where(x => !(x.From == r.From && x.To == r.To)).Append(r)
-                .Where(x => x.PublishedUtc >= clock.UtcNow - ReportRetention).OrderBy(x => x.PublishedUtc).ToList();
+            var all = Ordered(s.Reports.Where(x => !(x.From == r.From && x.To == r.To)).Append(r));
+            // Never the newest week: the feed can serve the same old week for months, and it must stay shown.
+            var cutoff = clock.UtcNow - ReportRetention;
+            List<WeeklyReport> reports = [.. all.Where((x, i) => i == all.Count - 1 || x.PublishedUtc >= cutoff)];
             return s with { Reports = reports, ReportCheckedUtc = clock.UtcNow, ReportFailing = false };
         }, save: true);
     }
 
-    /// <summary>A successful USGS check at the clock's time; a snapshot is saved only when the alerts differ from the newest one.</summary>
+    private static List<WeeklyReport> Ordered(IEnumerable<WeeklyReport> reports) =>
+        [.. reports.OrderBy(x => x.To).ThenBy(x => x.PublishedUtc)];
+
+    private static DateTime Later(DateTime? a, DateTime b) => a is { } t && t > b ? t : b;
+
+    /// <summary>
+    /// A successful USGS check at the clock's time. The newest snapshot is confirmed when the alerts are the same and it was
+    /// confirmed within <see cref="AlertsConfirmedFor"/>; otherwise a new snapshot is saved.
+    /// </summary>
     public void AddAlerts(IReadOnlyList<UsgsAlert> alerts)
     {
         foreach (var a in alerts.Where(a => list.Find(a.Vnum) is null))
@@ -118,8 +140,10 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
         {
             var now = clock.UtcNow;
             var snaps = s.Snapshots;
-            if (snaps.Count == 0 || !SameAlerts(snaps[^1].Alerts, alerts))
-                snaps = [.. snaps, new AlertSnapshot(now, [.. alerts])];
+            if (snaps.Count > 0 && SameAlerts(snaps[^1].Alerts, alerts) && now - snaps[^1].ConfirmedUtc <= AlertsConfirmedFor)
+                snaps = [.. snaps.Take(snaps.Count - 1), snaps[^1] with { ConfirmedUtc = Later(now, snaps[^1].ConfirmedUtc) }];
+            else
+                snaps = [.. snaps, new AlertSnapshot(now, [.. alerts], now)];
             var cutoff = now - SnapshotRetention;
             var baseline = snaps.LastOrDefault(x => x.AtUtc < cutoff);
             snaps = [.. snaps.Where(x => x.AtUtc >= cutoff || x == baseline)];
@@ -140,7 +164,8 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
 
     /// <summary>
     /// What to show at <paramref name="displayUtc"/>. Live views also say whether the checks are failing or the alerts
-    /// too old to trust; a replay shows the report and alerts that were in force then.
+    /// too old to trust; a replay shows the report in force then, and the alerts in force then if they were checked within
+    /// <see cref="AlertsConfirmedFor"/> before (otherwise <see cref="AlertsState.NotCheckedThen"/>, with none).
     /// </summary>
     public VolcanoView At(DateTime displayUtc, bool live)
     {
@@ -156,7 +181,9 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
                 : clock.UtcNow - ok > AlertsStaleAfter ? AlertsState.Unknown
                 : s.AlertsFailing ? AlertsState.Stale : AlertsState.Current;
         }
-        else state = snap is null ? AlertsState.NoneSavedBefore : AlertsState.Current;
+        else state = snap is null ? AlertsState.NoneSavedBefore
+            : displayUtc - snap.ConfirmedUtc > AlertsConfirmedFor ? AlertsState.NotCheckedThen
+            : AlertsState.Current;
 
         IReadOnlyList<UsgsAlert> alerts = state is AlertsState.Current or AlertsState.Stale && snap is not null ? snap.Alerts : [];
         return new VolcanoView(Markers(week, alerts), week, week is null,
@@ -206,7 +233,7 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
     private void Save(State s)
     {
         var saved = new SavedFile(FileVersion, s.ReportCheckedUtc, s.AlertsCheckedUtc, [.. s.Reports],
-            [.. s.Snapshots.Select(x => new SavedSnapshot(x.AtUtc, [.. x.Alerts]))]);
+            [.. s.Snapshots.Select(x => new SavedSnapshot(x.AtUtc, [.. x.Alerts], x.ConfirmedUtc))]);
         if (!AtomicFile.TryWriteAllText(file!, JsonSerializer.Serialize(saved, Json), out var error))
             log.Warn($"Could not save {Path.GetFileName(file)}", error);
     }

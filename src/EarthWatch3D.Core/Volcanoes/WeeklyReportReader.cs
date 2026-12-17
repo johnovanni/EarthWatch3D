@@ -34,13 +34,15 @@ public static partial class WeeklyReportReader
         if (parsed.Count == 0) return null;
 
         var (from, to) = parsed.GroupBy(p => (p.From, p.To)).OrderByDescending(g => g.Count()).First().Key;
-        var items = new List<WeeklyItem>();
+        var kept = new List<Parsed>();
         foreach (var p in parsed)
         {
-            if (p.From == from && p.To == to) items.Add(p.Item);
+            if (p.From == from && p.To == to) kept.Add(p);
             else log.Warn($"Weekly report: {p.Item.Name} is from another week ({p.From:yyyy-MM-dd} to {p.To:yyyy-MM-dd}); left out");
         }
-        var published = parsed.Select(p => p.Published).Where(t => t is not null).Max() ?? channelPublished
+        var items = kept.Select(p => p.Item).ToList();
+        // The week's own items say when it was published; an item left out (another week) does not.
+        var published = kept.Select(p => p.Published).Where(t => t is not null).Max() ?? channelPublished
             ?? new DateTime(to.Year, to.Month, to.Day, 0, 0, 0, DateTimeKind.Utc);
         return new WeeklyReport(from, to, published, items);
     }
@@ -76,7 +78,8 @@ public static partial class WeeklyReportReader
         return null;
     }
 
-    /// <summary>"26 November-2 December 2026", "3-9 December 2026" or "29 December 2026-4 January 2027".</summary>
+    /// <summary>"26 November-2 December 2026", "3-9 December 2026", "29 December 2026-4 January 2027" or
+    /// "29 December-4 January 2027" (only the end's year: a start after the end is in the year before).</summary>
     public static (DateOnly From, DateOnly To)? ParseRange(string text)
     {
         var m = RangePattern().Match(text.Trim());
@@ -90,8 +93,9 @@ public static partial class WeeklyReportReader
         if (mon1 is null || mon2 is null) return null;
         try
         {
-            var from = new DateOnly(y1, mon1.Value, d1);
             var to = new DateOnly(y2, mon2.Value, d2);
+            var from = new DateOnly(y1, mon1.Value, d1);
+            if (from > to && !m.Groups["y1"].Success) from = new DateOnly(y2 - 1, mon1.Value, d1);
             return from <= to ? (from, to) : null;
         }
         catch (ArgumentOutOfRangeException) { return null; }
@@ -107,10 +111,11 @@ public static partial class WeeklyReportReader
         s is not null && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t)
             ? t.UtcDateTime : null;
 
-    /// <summary>The description is escaped HTML: decode entities, paragraphs become blank lines, other tags are dropped.</summary>
+    /// <summary>The description is escaped HTML: decode entities, paragraphs become blank lines, a &lt;br&gt; a line break,
+    /// other tags are dropped.</summary>
     private static string PlainText(string html)
     {
-        var decoded = ParagraphEnd().Replace(html, "\n\n");
+        var decoded = LineBreak().Replace(ParagraphEnd().Replace(html, "\n\n"), "\n");
         decoded = WebUtility.HtmlDecode(AnyTag().Replace(decoded, "")).Replace("\r\n", "\n");
         var paragraphs = decoded.Split("\n\n").Select(p => p.Trim()).Where(p => p.Length > 0);
         return string.Join("\n\n", paragraphs);
@@ -127,6 +132,9 @@ public static partial class WeeklyReportReader
 
     [GeneratedRegex(@"</p\s*>", RegexOptions.IgnoreCase)]
     private static partial Regex ParagraphEnd();
+
+    [GeneratedRegex(@"[ \t]*<br\s*/?\s*>[ \t]*", RegexOptions.IgnoreCase)]
+    private static partial Regex LineBreak();
 
     [GeneratedRegex(@"<[^>]*>")]
     private static partial Regex AnyTag();

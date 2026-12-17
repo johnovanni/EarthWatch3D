@@ -32,10 +32,13 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
 - **Severe storms** (NASA EONET, every 30 min): a dot with its recent track, for storms not already shown from NHC or
   GDACS.
 - **Volcanoes** (Smithsonian / USGS weekly report, and USGS alert levels; off by default): a triangle for each volcano in
-  this week's Weekly Volcanic Activity Report (filled white for new activity, outlined for continuing), with its name
-  beside the new ones, and a yellow, orange or red ring for a US volcano with a raised USGS alert. The card says which
-  report is shown and how old it is, and the US alert counts. The report is read every 3 hours and the alerts every 30 minutes;
-  both are saved, so an older time on the time bar shows the report and alerts that were current then.
+  the newest Weekly Volcanic Activity Report (filled white for new activity, outlined for continuing), with its name
+  beside the new ones, and a ring in the USGS aviation color code (yellow, orange or red) for a US volcano with a raised
+  USGS alert; the alert level (Advisory, Watch, Warning) is on the card and in the hover. The report's feed can lag the
+  Smithsonian's website by weeks; the card says which report is shown and how old it is, and the US alert counts. The
+  report is read every 3 hours and the alerts every 30 minutes; both are saved, so an older time on the time bar shows the
+  report in force then, and the alerts only if the app checked them within the hour before (otherwise the card says they
+  were not checked at that time).
 - **Hover and click:** hovering over an event shows a one-line tooltip; clicking it opens a details panel with a link
   to the source's own page.
 - **Lightning** (live only): flashes over the Americas and the Pacific from NOAA GOES (about every 20 seconds), coloured

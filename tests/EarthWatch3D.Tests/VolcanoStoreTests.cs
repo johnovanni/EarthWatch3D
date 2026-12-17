@@ -217,8 +217,9 @@ public sealed class VolcanoStoreTests : IDisposable
         Assert.Equal(23, unknown.Markers.Count);
         Assert.All(unknown.Markers, m => Assert.Null(m.Alert));
 
-        // In replay the snapshot in force is Current.
-        Assert.Equal(AlertsState.Current, store.At(T0.AddHours(2), live: false).AlertsState);
+        // In replay the snapshot in force is Current within the hour after its last successful check; later, not checked then.
+        Assert.Equal(AlertsState.Current, store.At(T0.AddMinutes(30), live: false).AlertsState);
+        Assert.Equal(AlertsState.NotCheckedThen, store.At(T0.AddHours(2), live: false).AlertsState);
     }
 
     [Fact]
@@ -383,5 +384,121 @@ public sealed class VolcanoStoreTests : IDisposable
         store.ReportCheckFailed();
         store.AlertsCheckFailed();
         Assert.Equal(4, n);
+    }
+
+    private static WeeklyReport Week(DateOnly from, DateOnly to, DateTime published, params WeeklyItem[] items) => new(from, to, published, items);
+
+    [Fact]
+    public void TheNewestReportIsKeptHoweverOld()
+    {
+        // The feed can serve the same old week for months: it must stay shown, not turn into "Loading volcano reports…".
+        var (store, clock, _) = Make();
+        store.AddReport(Report(T0.AddDays(-7), Item(Kilauea)));
+        store.AddReport(Report(T0, Item(GreatSitkin)));
+        clock.UtcNow = T0.AddDays(60);
+        store.AddReport(Report(T0, Item(GreatSitkin)));   // the same week again, 60 days later
+        Assert.Equal(1, store.ReportCount);                // the older week is dropped, the newest kept
+        var v = store.At(clock.UtcNow, live: true);
+        Assert.NotNull(v.Week);
+        Assert.Equal(GreatSitkin, Assert.Single(v.Markers).Vnum);
+        Assert.Equal(GreatSitkin, Assert.Single(store.At(clock.UtcNow, live: false).Markers).Vnum);
+    }
+
+    [Fact]
+    public void AnOlderWeekSentAgainDoesNotReplaceANewerOne()
+    {
+        var (store, clock, _) = Make();
+        var dec9 = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+        store.AddReport(Week(new DateOnly(2026, 12, 3), new DateOnly(2026, 12, 9), dec9, Item(Kilauea)));
+        clock.UtcNow = dec9.AddDays(1);
+        // The week before, re-sent with a newer publication time.
+        store.AddReport(Week(new DateOnly(2026, 11, 26), new DateOnly(2026, 12, 2), dec9.AddDays(1), Item(GreatSitkin)));
+        Assert.Equal(new DateOnly(2026, 12, 9), store.At(clock.UtcNow, live: true).Week!.To);
+        Assert.Equal(new DateOnly(2026, 12, 9), store.At(clock.UtcNow, live: false).Week!.To);
+        Assert.Equal(new DateOnly(2026, 12, 9), store.At(dec9.AddHours(1), live: false).Week!.To);
+    }
+
+    [Fact]
+    public void AlertsConfirmedWithinTheHourAreCurrentInReplay()
+    {
+        var (store, clock, _) = Make();
+        store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+        for (int i = 1; i <= 6; i++)
+        {
+            clock.UtcNow = T0.AddMinutes(30 * i);
+            store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);   // the same alerts every 30 minutes, to T0 + 3 h
+        }
+        Assert.Equal(1, store.SnapshotCount);
+        foreach (var at in new[] { T0.AddMinutes(10), T0.AddHours(2), T0.AddHours(3.5), T0.AddHours(4) })
+        {
+            var v = store.At(at, live: false);
+            Assert.Equal(AlertsState.Current, v.AlertsState);
+            Assert.Single(v.Alerts);
+        }
+        var after = store.At(T0.AddHours(4).AddMinutes(1), live: false);   // over an hour after the last check
+        Assert.Equal(AlertsState.NotCheckedThen, after.AlertsState);
+        Assert.Empty(after.Alerts);
+        Assert.Empty(after.Markers);   // the alert-only marker goes too
+    }
+
+    [Fact]
+    public void AGapInTheChecksIsNotCheckedThenInReplay()
+    {
+        // The app was closed from T0 + 30 min to T0 + 5 h; the alerts were the same before and after.
+        var (store, clock, _) = Make();
+        store.AddReport(Report(T0, Item(GreatSitkin, "Great Sitkin", "United States")));
+        store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+        clock.UtcNow = T0.AddMinutes(30);
+        store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+        clock.UtcNow = T0.AddHours(5);
+        store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+
+        Assert.Equal(AlertsState.Current, store.At(T0.AddHours(1), live: false).AlertsState);
+        var gap = store.At(T0.AddHours(3), live: false);
+        Assert.Equal(AlertsState.NotCheckedThen, gap.AlertsState);
+        Assert.Empty(gap.Alerts);
+        Assert.Null(Assert.Single(gap.Markers).Alert);   // the report's marker stays, without a ring
+        var back = store.At(T0.AddHours(5).AddMinutes(1), live: false);
+        Assert.Equal(AlertsState.Current, back.AlertsState);
+        Assert.NotNull(Assert.Single(back.Markers).Alert);
+        // Live is not affected.
+        Assert.Equal(AlertsState.Current, store.At(clock.UtcNow, live: true).AlertsState);
+    }
+
+    [Fact]
+    public void TheConfirmationsAreSavedAndLoaded()
+    {
+        var file = Path.Combine(_dir, "volcanoes.json");
+        var (a, clock, _) = Make(file);
+        a.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+        clock.UtcNow = T0.AddHours(1);
+        a.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);
+        var (b, _, log) = Make(file, now: T0.AddHours(1));
+        b.Load();
+        Assert.Empty(log.Warnings);
+        Assert.Equal(AlertsState.Current, b.At(T0.AddHours(1.5), live: false).AlertsState);
+        Assert.Equal(AlertsState.NotCheckedThen, b.At(T0.AddHours(2.5), live: false).AlertsState);
+    }
+
+    [Fact]
+    public void AFileWithoutConfirmationsLoadsAndCountsFromTheSnapshotTime()
+    {
+        // Written before snapshots had ConfirmedUtc.
+        var file = Path.Combine(_dir, "volcanoes.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(file, """
+            {"Version":1,"ReportCheckedUtc":null,"AlertsCheckedUtc":"2026-12-03T10:00:00Z","Reports":[],
+             "Snapshots":[{"AtUtc":"2026-12-03T10:00:00Z","Alerts":[{"Vnum":311120,"Name":"Great Sitkin","AlertLevel":"WATCH",
+               "ColorCode":"ORANGE","NoticeSentUtc":"2026-12-03T10:00:00Z","NoticeUrl":null}]}]}
+            """);
+        var (store, _, log) = Make(file, now: T0.AddMinutes(10));
+        store.Load();
+        Assert.Empty(log.Warnings);
+        var live = store.At(T0.AddMinutes(10), live: true);
+        Assert.Equal(AlertsState.Current, live.AlertsState);
+        Assert.Single(live.Alerts);
+        Assert.Equal(AlertsState.Current, store.At(T0.AddMinutes(30), live: false).AlertsState);
+        Assert.Single(store.At(T0.AddMinutes(30), live: false).Alerts);
+        Assert.Equal(AlertsState.NotCheckedThen, store.At(T0.AddHours(2), live: false).AlertsState);
     }
 }

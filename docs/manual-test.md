@@ -116,7 +116,7 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       flashes disappear, and come back when you press **NOW**. (Lightning is live only.)
 - [ ] **Clouds on/off:** the cloud button shows and hides the live cloud layer (it is off by default); there is no
       black gap in the clouds between 60° N and 60° S, and the globe looks as before with it off.
-- [ ] **Volcanoes on/off:** the volcano button (off by default) shows triangles for this week's erupting volcanoes (filled
+- [ ] **Volcanoes on/off:** the volcano button (off by default) shows triangles for the erupting volcanoes of the newest weekly report (filled
       white for new, outlined for continuing) with the names of the new ones, and a yellow, orange or red ring on US
       volcanoes with a raised USGS alert. The card at the lower left names the report's dates and the US alert counts. Hover
       a triangle for its line, click it for the details panel with its Smithsonian link. Turning it off hides all of it. The

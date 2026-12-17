@@ -47,16 +47,69 @@ public sealed class UsgsVolcanoReaderTests
     public void NotAnArrayIsAFormatError(string text) =>
         Assert.Throws<FormatException>(() => UsgsVolcanoReader.Read(Text(text), new RecordingLog()));
 
+    private const string Good =
+        """{"volcano_name":"Great Sitkin","vnum":"311120","sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"}""";
+
     [Fact]
-    public void AnAlertWithoutAVolcanoNumberIsSkippedAndLogged()
+    public void AVolcanoNumberSentAsANumberIsRead()
     {
-        const string json = """
-            [{"volcano_name":"Nowhere","sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"},
-             {"volcano_name":"Great Sitkin","vnum":"311120","sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"}]
-            """;
+        const string json = """[{"volcano_name":"Great Sitkin","vnum":311120,"sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"}]""";
+        var a = Assert.Single(UsgsVolcanoReader.Read(Text(json), new RecordingLog()));
+        Assert.Equal(311120, a.Vnum);
+        Assert.Equal("WATCH", a.AlertLevel);
+    }
+
+    [Theory]
+    [InlineData("2026-12-11 20:56:26")]
+    [InlineData("2026-12-11T20:56:26")]
+    [InlineData("2026-12-11T20:56:26Z")]
+    [InlineData("2026-12-11 20:56:26Z")]
+    [InlineData("2026-12-11T20:56:26.000Z")]
+    [InlineData("2026-12-11T20:56:26+00:00")]
+    [InlineData("2026-12-11T21:56:26+01:00")]
+    [InlineData("2026-12-11T12:56:26-08:00")]
+    public void NoticeTimesInIsoFormAreReadAsUtc(string sent)
+    {
+        var json = $$"""[{"volcano_name":"Great Sitkin","vnum":"311120","sent_utc":"{{sent}}","color_code":"ORANGE","alert_level":"WATCH"}]""";
+        var a = Assert.Single(UsgsVolcanoReader.Read(Text(json), new RecordingLog()));
+        Assert.Equal(new DateTime(2026, 12, 11, 20, 56, 26, DateTimeKind.Utc), a.NoticeSentUtc);
+        Assert.Equal(DateTimeKind.Utc, a.NoticeSentUtc.Kind);
+    }
+
+    // A list we cannot fully read must be a failed check (the card then says "as of ... could not check since"), never
+    // "No US volcano above normal" or a quiet under-count.
+    [Theory]
+    [InlineData("""[{"volcano_name":"Nowhere","sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"}]""")]
+    [InlineData("""[{"volcano_name":"Nowhere","vnum":"abc","sent_utc":"2026-12-11 20:56:26"}]""")]
+    [InlineData("""[{"volcano_name":"Nowhere","vnum":311120.5,"sent_utc":"2026-12-11 20:56:26"}]""")]
+    [InlineData("""[{"volcano_name":"Nowhere","vnum":"311120","sent_utc":"yesterday"}]""")]
+    [InlineData("""[{"volcano_name":"Nowhere","vnum":"311120"}]""")]
+    [InlineData("""[1]""")]
+    [InlineData("""[null]""")]
+    public void AListWhoseEntriesCannotBeReadIsAFormatError(string json) =>
+        Assert.Throws<FormatException>(() => UsgsVolcanoReader.Read(Text(json), new RecordingLog()));
+
+    [Fact]
+    public void OneUnreadableEntryAmongGoodOnesIsAFormatError()
+    {
+        var json = "[" + Good + """,{"volcano_name":"Nowhere","sent_utc":"2026-12-11 20:56:26","color_code":"ORANGE","alert_level":"WATCH"}]""";
+        var e = Assert.Throws<FormatException>(() => UsgsVolcanoReader.Read(Text(json), new RecordingLog()));
+        Assert.Contains("Nowhere", e.Message);
+    }
+
+    [Fact]
+    public void AnEntryWithoutALevelIsReadAndNoted()
+    {
+        const string json = """[{"volcano_name":"Great Sitkin","vnum":"311120","sent_utc":"2026-12-11 20:56:26"}]""";
         var log = new RecordingLog();
-        var alerts = UsgsVolcanoReader.Read(Text(json), log);
-        Assert.Equal(311120, Assert.Single(alerts).Vnum);
-        Assert.Contains(log.Warnings, w => w.Contains("Nowhere"));
+        var a = Assert.Single(UsgsVolcanoReader.Read(Text(json), log));
+        Assert.Equal("", a.AlertLevel);
+        Assert.Equal("level not given", VolcanoText.AlertLevel(a));
+        Assert.Contains(log.Warnings, w => w.Contains("Great Sitkin"));
+
+        var sample = new RecordingLog();
+        using var s = File.OpenRead(Sample("usgs_volcano_elevated.json"));
+        UsgsVolcanoReader.Read(s, sample);
+        Assert.Empty(sample.Warnings);
     }
 }

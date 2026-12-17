@@ -65,6 +65,21 @@ public static class VolcanoText
         return $"US alerts as of {checkedUtc.ToString(format, Invariant)} UTC; could not check since";
     }
 
+    /// <summary>Added to the hover of a US volcano before the first USGS check.</summary>
+    public const string AlertsNotCheckedYet = "US alerts not checked yet";
+
+    /// <summary>The card's line in a replay at a time the USGS alerts were not checked.</summary>
+    public const string AlertsNotCheckedThen = "US alerts not checked at this time (the app was not running).";
+
+    /// <summary>
+    /// Added to the hover of a US volcano when the alerts are unknown (no successful check for over 24 hours): "US alert
+    /// unknown: could not check since 16 Dec 12:00 UTC".
+    /// </summary>
+    public static string AlertUnknown(DateTime? checkedUtc) =>
+        checkedUtc is { } at
+            ? $"US alert unknown: could not check since {at.ToString("d MMM HH:mm", Invariant)} UTC"
+            : "US alert unknown: could not check";
+
     /// <summary>The details panel's lines: country, the report's title as sent, its activity, dates and source, and the USGS alert.</summary>
     public static IReadOnlyList<(string Label, string Value)> DetailLines(VolcanoMarker m)
     {
