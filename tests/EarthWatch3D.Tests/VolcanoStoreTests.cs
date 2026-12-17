@@ -171,6 +171,20 @@ public sealed class VolcanoStoreTests : IDisposable
     }
 
     [Fact]
+    public void AFailingCheckIsSaidEvenBeforeTheFirstSuccessAndNotInReplay()
+    {
+        var (store, _, _) = Make();
+        Assert.False(store.At(T0, true).AlertsCheckFailing);
+        store.AlertsCheckFailed();
+        var before = store.At(T0, true);
+        Assert.Equal(AlertsState.NotYetChecked, before.AlertsState);
+        Assert.True(before.AlertsCheckFailing);
+        Assert.False(store.At(T0, false).AlertsCheckFailing);
+        store.AddAlerts([]);
+        Assert.False(store.At(T0, true).AlertsCheckFailing);
+    }
+
+    [Fact]
     public void AnEmptyCheckIsNotNeverChecked()
     {
         var (store, _, _) = Make();

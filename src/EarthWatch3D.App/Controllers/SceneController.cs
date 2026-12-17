@@ -148,6 +148,9 @@ public sealed class SceneController
     /// </summary>
     public IList<UIElement> HoverBlockers { get; } = [];
 
+    /// <summary>The Volcanoes card, above the Temperature card: the edge arrows keep clear of it too. It must share the overlay's parent.</summary>
+    public FrameworkElement? VolcanoCard { get => _arrows.VolcanoCard; set => _arrows.VolcanoCard = value; }
+
     /// <summary>The Temperature card: the Sun's and Moon's edge arrows keep clear of it, as of the Sun &amp; Moon card. It must share the overlay's parent.</summary>
     public FrameworkElement? TemperatureCard { get => _arrows.TemperatureCard; set => _arrows.TemperatureCard = value; }
 

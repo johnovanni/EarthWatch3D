@@ -18,6 +18,7 @@ public enum AlertsState { NotYetChecked, NoneSavedBefore, Current, Stale, Unknow
 /// <param name="ReportCheckedUtc">Live only: the last successful report check.</param>
 /// <param name="Alerts">The USGS alerts in force (none when Unknown).</param>
 /// <param name="AlertsCheckedUtc">Live only: the last successful USGS check.</param>
+/// <param name="AlertsCheckFailing">Live only: a USGS check has failed since the last success (or since the start, before any).</param>
 public sealed record VolcanoView(IReadOnlyList<VolcanoMarker> Markers, WeeklyReport? Week, bool NoReportBefore,
     bool ReportCheckFailing, DateTime? ReportCheckedUtc, IReadOnlyList<UsgsAlert> Alerts, AlertsState AlertsState,
-    DateTime? AlertsCheckedUtc);
+    DateTime? AlertsCheckedUtc, bool AlertsCheckFailing);

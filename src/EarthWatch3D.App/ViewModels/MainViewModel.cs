@@ -50,6 +50,7 @@ public partial class MainViewModel : ObservableObject
         Display = new DisplayOptionsViewModel(settings);
         Temperature = new TemperatureViewModel { IsOn = Layers.ShowTemperature };
         Status = new StatusViewModel(dispatcher);
+        VolcanoCard = new VolcanoCardViewModel(this, dispatcher);
         Selection = new SelectionViewModel(() => DisplayTimeUtc, () => Units);
         _currentFilter = BuildFilter();
         // The strip's button is the switch, whoever turns it (the user, --layers or a snapshot scene).
@@ -103,6 +104,7 @@ public partial class MainViewModel : ObservableObject
     public LayersViewModel Layers { get; }
     public DisplayOptionsViewModel Display { get; }
     public TemperatureViewModel Temperature { get; }
+    public VolcanoCardViewModel VolcanoCard { get; }
     public StatusViewModel Status { get; }
     public SelectionViewModel Selection { get; }
 

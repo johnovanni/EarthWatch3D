@@ -160,7 +160,7 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
 
         IReadOnlyList<UsgsAlert> alerts = state is AlertsState.Current or AlertsState.Stale && snap is not null ? snap.Alerts : [];
         return new VolcanoView(Markers(week, alerts), week, week is null,
-            live && s.ReportFailing, live ? s.ReportCheckedUtc : null, alerts, state, live ? s.AlertsCheckedUtc : null);
+            live && s.ReportFailing, live ? s.ReportCheckedUtc : null, alerts, state, live ? s.AlertsCheckedUtc : null, live && s.AlertsFailing);
     }
 
     private List<VolcanoMarker> Markers(WeeklyReport? week, IReadOnlyList<UsgsAlert> alerts)
