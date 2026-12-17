@@ -1,0 +1,187 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using EarthWatch3D.Core.Events;
+using GlobeCore.Logging;
+using GlobeCore.Storage;
+using GlobeCore.Time;
+
+namespace EarthWatch3D.Core.Volcanoes;
+
+/// <summary>
+/// Keeps the weekly reports (56 days) and the USGS alert snapshots (8 days, plus the newest older one as the baseline),
+/// saves them to its own file, and answers "what is shown at this display time". Thread-safe like
+/// <see cref="EventStore"/>: writers serialise on one lock, readers read an immutable state.
+/// </summary>
+public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, IAppLog log)
+{
+    public static readonly TimeSpan AlertsStaleAfter = TimeSpan.FromHours(24);
+    private static readonly TimeSpan ReportRetention = TimeSpan.FromDays(56);
+    private static readonly TimeSpan SnapshotRetention = TimeSpan.FromDays(8);
+    private const int FileVersion = 1;
+
+    private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, WriteIndented = false };
+
+    private sealed record AlertSnapshot(DateTime AtUtc, IReadOnlyList<UsgsAlert> Alerts);
+
+    private sealed record State(IReadOnlyList<WeeklyReport> Reports, IReadOnlyList<AlertSnapshot> Snapshots,
+        DateTime? ReportCheckedUtc, bool ReportFailing, DateTime? AlertsCheckedUtc, bool AlertsFailing)
+    {
+        public static readonly State Empty = new([], [], null, false, null, false);
+    }
+
+    private sealed record SavedFile(int Version, DateTime? ReportCheckedUtc, DateTime? AlertsCheckedUtc,
+        List<WeeklyReport> Reports, List<SavedSnapshot> Snapshots);
+
+    private sealed record SavedSnapshot(DateTime AtUtc, List<UsgsAlert> Alerts);
+
+    private readonly object _gate = new();
+    private volatile State _state = State.Empty;
+
+    public event EventHandler? Changed;
+
+    /// <summary>Saved report weeks (for tests and diagnostics).</summary>
+    public int ReportCount => _state.Reports.Count;
+
+    /// <summary>Saved alert snapshots (for tests and diagnostics).</summary>
+    public int SnapshotCount => _state.Snapshots.Count;
+
+    /// <summary>Reads the file if there is one. A missing file starts empty; a damaged one starts empty with a warning.</summary>
+    public void Load()
+    {
+        if (file is null || !File.Exists(file)) return;
+        State? loaded = null;
+        try
+        {
+            var saved = JsonSerializer.Deserialize<SavedFile>(File.ReadAllText(file), Json);
+            if (saved is null || saved.Version != FileVersion || saved.Reports is null || saved.Snapshots is null)
+                log.Warn($"Volcano file {Path.GetFileName(file)} has an unknown layout; starting empty");
+            else
+                loaded = new State([.. saved.Reports.OrderBy(r => r.PublishedUtc)],
+                    [.. saved.Snapshots.OrderBy(s => s.AtUtc).Select(s => new AlertSnapshot(s.AtUtc, s.Alerts))],
+                    saved.ReportCheckedUtc, false, saved.AlertsCheckedUtc, false);
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            log.Warn($"Volcano file {Path.GetFileName(file)} could not be read; starting empty", e);
+        }
+        Write(_ => loaded ?? State.Empty, save: false);
+    }
+
+    public void AddReport(WeeklyReport r)
+    {
+        if (r.Items.Count == 0)
+        {
+            log.Warn("Volcano report has no volcanoes; kept the saved one");
+            return;
+        }
+        foreach (var i in r.Items.Where(i => list.Find(i.Vnum) is null && i.Position is null))
+            log.Warn($"Volcano {i.Vnum} ({i.Name}) has no position in the list or the report; not drawn");
+        Write(s =>
+        {
+            var reports = s.Reports.Where(x => !(x.From == r.From && x.To == r.To)).Append(r)
+                .Where(x => x.PublishedUtc >= clock.UtcNow - ReportRetention).OrderBy(x => x.PublishedUtc).ToList();
+            return s with { Reports = reports, ReportCheckedUtc = clock.UtcNow, ReportFailing = false };
+        }, save: true);
+    }
+
+    /// <summary>A successful USGS check at the clock's time; a snapshot is saved only when the alerts differ from the newest one.</summary>
+    public void AddAlerts(IReadOnlyList<UsgsAlert> alerts)
+    {
+        foreach (var a in alerts.Where(a => list.Find(a.Vnum) is null))
+            log.Warn($"USGS alert for volcano {a.Vnum} ({a.Name}) is not in the volcano list; not drawn");
+        Write(s =>
+        {
+            var now = clock.UtcNow;
+            var snaps = s.Snapshots;
+            if (snaps.Count == 0 || !SameAlerts(snaps[^1].Alerts, alerts))
+                snaps = [.. snaps, new AlertSnapshot(now, [.. alerts])];
+            var cutoff = now - SnapshotRetention;
+            var baseline = snaps.LastOrDefault(x => x.AtUtc < cutoff);
+            snaps = [.. snaps.Where(x => x.AtUtc >= cutoff || x == baseline)];
+            return s with { Snapshots = snaps, AlertsCheckedUtc = now, AlertsFailing = false };
+        }, save: true);
+    }
+
+    public void ReportCheckFailed() => Write(s => s with { ReportFailing = true }, save: false);
+
+    public void AlertsCheckFailed() => Write(s => s with { AlertsFailing = true }, save: false);
+
+    private static bool SameAlerts(IReadOnlyList<UsgsAlert> a, IReadOnlyList<UsgsAlert> b)
+    {
+        static List<(int, string, string, DateTime)> Key(IReadOnlyList<UsgsAlert> x) =>
+            [.. x.Select(i => (i.Vnum, i.AlertLevel, i.ColorCode, i.NoticeSentUtc)).Order()];
+        return Key(a).SequenceEqual(Key(b));
+    }
+
+    /// <summary>
+    /// What to show at <paramref name="displayUtc"/>. Live views also say whether the checks are failing or the alerts
+    /// too old to trust; a replay shows the report and alerts that were in force then.
+    /// </summary>
+    public VolcanoView At(DateTime displayUtc, bool live)
+    {
+        var s = _state;
+        var week = s.Reports.LastOrDefault(r => r.PublishedUtc <= displayUtc);
+        var snap = s.Snapshots.LastOrDefault(x => x.AtUtc <= displayUtc);
+
+        AlertsState state;
+        if (live)
+        {
+            state = s.AlertsCheckedUtc is not { } ok ? AlertsState.NotYetChecked
+                : clock.UtcNow - ok > AlertsStaleAfter ? AlertsState.Unknown
+                : s.AlertsFailing ? AlertsState.Stale : AlertsState.Current;
+        }
+        else state = snap is null ? AlertsState.NoneSavedBefore : AlertsState.Current;
+
+        IReadOnlyList<UsgsAlert> alerts = state is AlertsState.Current or AlertsState.Stale && snap is not null ? snap.Alerts : [];
+        return new VolcanoView(Markers(week, alerts), week, week is null,
+            live && s.ReportFailing, live ? s.ReportCheckedUtc : null, alerts, state, live ? s.AlertsCheckedUtc : null);
+    }
+
+    private List<VolcanoMarker> Markers(WeeklyReport? week, IReadOnlyList<UsgsAlert> alerts)
+    {
+        var byVnum = new Dictionary<int, VolcanoMarker>();
+        var alertOf = alerts.GroupBy(a => a.Vnum).ToDictionary(g => g.Key, g => g.First());
+        if (week is not null)
+            foreach (var item in week.Items)
+            {
+                if (byVnum.ContainsKey(item.Vnum)) continue;
+                var known = list.Find(item.Vnum);
+                if ((known?.Position ?? item.Position) is not { } pos) continue;
+                alertOf.TryGetValue(item.Vnum, out var alert);
+                byVnum[item.Vnum] = new VolcanoMarker(Id(item.Vnum), week.PublishedUtc, pos,
+                    First(item.Name, alert?.Name, known?.Name), LinkOf(item.Vnum), item.Vnum,
+                    First(known?.Country, item.Country, ""), item, week, alert);
+            }
+        foreach (var alert in alerts)
+        {
+            if (byVnum.ContainsKey(alert.Vnum) || list.Find(alert.Vnum) is not { } known) continue;
+            byVnum[alert.Vnum] = new VolcanoMarker(Id(alert.Vnum), alert.NoticeSentUtc, known.Position,
+                First(alert.Name, known.Name, ""), LinkOf(alert.Vnum), alert.Vnum, known.Country, null, null, alert);
+        }
+        return [.. byVnum.Values];
+    }
+
+    private static string Id(int vnum) => "vn" + vnum;
+
+    private static Uri LinkOf(int vnum) => new($"https://volcano.si.edu/volcano.cfm?vn={vnum}");
+
+    private static string First(params string?[] options) => options.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o)) ?? "";
+
+    private void Write(Func<State, State> update, bool save)
+    {
+        lock (_gate)
+        {
+            _state = update(_state);
+            if (save && file is not null) Save(_state);
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Save(State s)
+    {
+        var saved = new SavedFile(FileVersion, s.ReportCheckedUtc, s.AlertsCheckedUtc, [.. s.Reports],
+            [.. s.Snapshots.Select(x => new SavedSnapshot(x.AtUtc, [.. x.Alerts]))]);
+        if (!AtomicFile.TryWriteAllText(file!, JsonSerializer.Serialize(saved, Json), out var error))
+            log.Warn($"Could not save {Path.GetFileName(file)}", error);
+    }
+}
