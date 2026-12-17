@@ -53,8 +53,10 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
         try
         {
             var saved = JsonSerializer.Deserialize<SavedFile>(File.ReadAllText(file), Json);
-            if (saved is null || saved.Version != FileVersion || saved.Reports is null || saved.Snapshots is null)
+            if (saved is null || saved.Version != FileVersion)
                 log.Warn($"Volcano file {Path.GetFileName(file)} has an unknown layout; starting empty");
+            else if (Problem(saved) is { } problem)
+                log.Warn($"Volcano file {Path.GetFileName(file)} is damaged ({problem}); starting empty");
             else
                 loaded = new State([.. saved.Reports.OrderBy(r => r.PublishedUtc)],
                     [.. saved.Snapshots.OrderBy(s => s.AtUtc).Select(s => new AlertSnapshot(s.AtUtc, s.Alerts))],
@@ -65,6 +67,29 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
             log.Warn($"Volcano file {Path.GetFileName(file)} could not be read; starting empty", e);
         }
         Write(_ => loaded ?? State.Empty, save: false);
+    }
+
+    // JSON can hold nulls the types forbid, so check every record before trusting the file.
+    private static string? Problem(SavedFile f)
+    {
+        if (f.Reports is null || f.Snapshots is null) return "missing lists";
+        foreach (var r in f.Reports)
+        {
+            if (r is null) return "null report";
+            if (r.Items is null) return "report without items";
+            foreach (var i in r.Items)
+                if (i is null) return "null report item";
+                else if (i.Name is null || i.Country is null || i.Title is null || i.Summary is null) return $"report item {i.Vnum} has a missing text";
+        }
+        foreach (var sn in f.Snapshots)
+        {
+            if (sn is null) return "null snapshot";
+            if (sn.Alerts is null) return "snapshot without alerts";
+            foreach (var a in sn.Alerts)
+                if (a is null) return "null alert";
+                else if (a.Name is null || a.AlertLevel is null || a.ColorCode is null) return $"alert {a.Vnum} has a missing text";
+        }
+        return null;
     }
 
     public void AddReport(WeeklyReport r)
@@ -120,8 +145,9 @@ public sealed class VolcanoStore(IClock clock, VolcanoList list, string? file, I
     public VolcanoView At(DateTime displayUtc, bool live)
     {
         var s = _state;
-        var week = s.Reports.LastOrDefault(r => r.PublishedUtc <= displayUtc);
-        var snap = s.Snapshots.LastOrDefault(x => x.AtUtc <= displayUtc);
+        // Live always shows the newest data: the display time ticks only now and then, and the PC clock may differ from the feed's.
+        var week = live ? s.Reports.LastOrDefault() : s.Reports.LastOrDefault(r => r.PublishedUtc <= displayUtc);
+        var snap = live ? s.Snapshots.LastOrDefault() : s.Snapshots.LastOrDefault(x => x.AtUtc <= displayUtc);
 
         AlertsState state;
         if (live)

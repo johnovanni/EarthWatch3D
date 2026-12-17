@@ -250,6 +250,7 @@ public sealed class VolcanoStoreTests : IDisposable
         store.AddReport(Report(T0.AddDays(7)));
         var v = store.At(clock.UtcNow, true);
         Assert.Single(v.Markers);
+        Assert.Equal(1, store.ReportCount);
         Assert.Equal(T0, v.ReportCheckedUtc);
         Assert.NotEmpty(log.Warnings);
     }
@@ -303,6 +304,39 @@ public sealed class VolcanoStoreTests : IDisposable
         Assert.Single(log.Warnings);
         store.AddAlerts([]);   // and it still works afterwards
         Assert.Equal(AlertsState.Current, store.At(T0, true).AlertsState);
+    }
+
+    [Theory]
+    [InlineData("{\"Version\":1,\"Reports\":[null],\"Snapshots\":[]}")]
+    [InlineData("{\"Version\":1,\"Reports\":[{\"From\":\"2026-11-26\",\"To\":\"2026-12-02\",\"PublishedUtc\":\"2026-12-02T12:00:00Z\",\"Items\":null}],\"Snapshots\":[]}")]
+    [InlineData("{\"Version\":1,\"Reports\":[],\"Snapshots\":[{\"AtUtc\":\"2026-12-02T12:00:00Z\",\"Alerts\":null}]}")]
+    [InlineData("{\"Version\":1,\"Reports\":[],\"Snapshots\":[null]}")]
+    [InlineData("{\"Version\":1,\"Reports\":[],\"Snapshots\":[{\"AtUtc\":\"2026-12-02T12:00:00Z\",\"Alerts\":[null]}]}")]
+    public void ValidJsonWithNullsStartsEmpty(string json)
+    {
+        var file = Path.Combine(_dir, "volcanoes.json");
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(file, json);
+        var (store, _, log) = Make(file);
+        store.Load();
+        var v = store.At(T0, true);
+        Assert.Empty(v.Markers);
+        Assert.Empty(v.Alerts);
+        Assert.Single(log.Warnings);
+    }
+
+    [Fact]
+    public void LiveShowsTheNewestEvenWhenTheDisplayTimeIsEarlier()
+    {
+        var (store, _, _) = Make();
+        store.AddReport(Report(T0.AddHours(1), Item(GreatSitkin)));   // published after the display time (clock skew)
+        store.AddAlerts([Alert(GreatSitkin, "Great Sitkin")]);          // saved at T0, display time is earlier
+        var v = store.At(T0.AddMinutes(-5), live: true);
+        Assert.False(v.NoReportBefore);
+        Assert.Single(v.Alerts);
+        Assert.Equal(AlertsState.Current, v.AlertsState);
+        Assert.NotNull(Assert.Single(v.Markers).Alert);
+        Assert.True(store.At(T0.AddMinutes(-5), live: false).NoReportBefore);
     }
 
     [Fact]
