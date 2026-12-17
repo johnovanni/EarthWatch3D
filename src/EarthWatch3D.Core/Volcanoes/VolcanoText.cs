@@ -65,7 +65,7 @@ public static class VolcanoText
         return $"US alerts as of {checkedUtc.ToString(format, Invariant)} UTC; could not check since";
     }
 
-    /// <summary>The details panel's lines: country, the report's activity, dates and source, and the USGS alert.</summary>
+    /// <summary>The details panel's lines: country, the report's title as sent, its activity, dates and source, and the USGS alert.</summary>
     public static IReadOnlyList<(string Label, string Value)> DetailLines(VolcanoMarker m)
     {
         ArgumentNullException.ThrowIfNull(m);
@@ -73,6 +73,7 @@ public static class VolcanoText
         if (!string.IsNullOrWhiteSpace(m.Country)) lines.Add(("Country", m.Country));
         if (m.Report is { } item)
         {
+            if (!string.IsNullOrWhiteSpace(item.Title)) lines.Add(("Report title", item.Title));
             lines.Add(("Activity", Activity(item.Kind)));
             if (m.Week is { } week) lines.Add(("Report", ReportDates(week.From, week.To)));
             lines.Add(("Source", ReportSource));

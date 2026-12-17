@@ -124,6 +124,7 @@ public sealed class VolcanoLayerTests
         Assert.Equal(
         [
             ("Country", "Japan"),
+            ("Report title", "Aira (Japan) - Report for 26 November-2 December 2026 - Continuing Eruptive Activity"),
             ("Activity", "Continuing eruptive activity"),
             ("Report", "26 Nov–2 Dec 2026"),
             ("Source", "Smithsonian / USGS Weekly Volcanic Activity Report"),
@@ -135,12 +136,14 @@ public sealed class VolcanoLayerTests
         Assert.Equal("https://volcano.si.edu/volcano.cfm?vn=282080", vm.Link!.AbsoluteUri);
         Assert.Null(vm.MoreLink);
         Assert.Equal("USGS notice", vm.MoreLinkText);
+        Assert.Equal("Smithsonian page", vm.LinkText);
 
         var sitkin = Marker(GreatSitkin);
         vm.Select(sitkin);
         Assert.Equal(
         [
             ("Country", "United States"),
+            ("Report title", "Great Sitkin (United States) - Report for 26 November-2 December 2026 - Continuing Eruptive Activity"),
             ("Activity", "Continuing eruptive activity"),
             ("Report", "26 Nov–2 Dec 2026"),
             ("Source", "Smithsonian / USGS Weekly Volcanic Activity Report"),
@@ -166,6 +169,7 @@ public sealed class VolcanoLayerTests
         // Another event afterwards has no second link.
         vm.Select(new Earthquake("q1", Now, new GeoPosition(0, 0), "M5", new Uri("https://example.org/q"), 5, 10, "", Now));
         Assert.Null(vm.MoreLink);
+        Assert.Equal("Source page", vm.LinkText);
         vm.Select(null);
         Assert.Null(vm.MoreLink);
     }
@@ -206,6 +210,33 @@ public sealed class VolcanoLayerTests
         var hit = layer.HitTest(ScreenOf(projector, Marker(GreatSitkin).Location), projector, hover: true);
         Assert.NotNull(hit);
         Assert.EndsWith(" · USGS: WATCH / ORANGE (notice sent 11 Dec 2026) · US alerts as of 12:00 UTC; could not check since", hit!.Tooltip);
+
+        // A volcano abroad has no US alert to doubt.
+        var japan = Over(new GeoPosition(31, 131));
+        Assert.Equal(Hover(Marker(Aira)), layer.HitTest(ScreenOf(japan, Marker(Aira).Location), japan, hover: true)!.Tooltip);
+    });
+
+    [Fact]
+    public void AUsVolcanoWithoutARingIsAsStaleAsOneWithIt() => Sta.Run(() =>
+    {
+        // The last good check listed Kilauea and Ahyi only: Great Sitkin, in the report, has no ring. Then the checks fail.
+        var clock = new TestClock(Now);
+        var store = new VolcanoStore(clock, VolcanoList.Bundled, null, new RecordingLog());
+        store.AddReport(SampleReport());
+        store.AddAlerts(SampleAlerts().Where(a => a.Vnum != GreatSitkin).ToList());
+        var vm = new MainViewModel(clock, new FakeSettingsStore(), volcanoes: store);
+        var layer = new VolcanoOverlayLayer(vm, NewCanvas(), Dispatcher.CurrentDispatcher);
+        var projector = Over(new GeoPosition(52, -176));
+        var sitkin = layer.View.Markers.Single(m => m.Vnum == GreatSitkin);
+        Assert.Null(sitkin.Alert);
+        string Tip() => layer.HitTest(ScreenOf(projector, sitkin.Location), projector, hover: true)!.Tooltip;
+        Assert.Equal("Great Sitkin, United States · Continuing eruptive activity · report for 26 Nov–2 Dec 2026", Tip());
+
+        clock.UtcNow = Now.AddHours(3);
+        store.AlertsCheckFailed();
+        layer.Refresh();
+        Assert.Equal("Great Sitkin, United States · Continuing eruptive activity · report for 26 Nov–2 Dec 2026"
+                     + " · US alerts as of 12:00 UTC; could not check since", Tip());
     });
 
     // ---------------------------------------------------------------- the markers
@@ -496,7 +527,7 @@ public sealed class VolcanoLayerTests
     {
         var vm = new SelectionViewModel(() => Now);
         var panel = new DetailsPanel { DataContext = vm };
-        bool UsgsLinkShown()
+        bool UsgsLinkShown(string firstLink = "Smithsonian page ↗")
         {
             panel.Measure(new Size(400, 900));
             panel.Arrange(new Rect(0, 0, 400, 900));
@@ -504,11 +535,15 @@ public sealed class VolcanoLayerTests
             var link = (Hyperlink)panel.FindName("MoreLink");
             var holder = (TextBlock)link.Parent;
             Assert.Equal("USGS notice ↗", string.Concat(link.Inlines.OfType<Run>().Select(r => r.Text)));
+            var source = (Hyperlink)panel.FindName("SourceLink");
+            Assert.Equal(firstLink, string.Concat(source.Inlines.OfType<Run>().Select(r => r.Text)));
             return holder.Visibility == Visibility.Visible;
         }
         vm.Select(Marker(GreatSitkin));
         Assert.True(UsgsLinkShown());
         vm.Select(Marker(Aira));
         Assert.False(UsgsLinkShown());
+        vm.Select(new Earthquake("q1", Now, new GeoPosition(0, 0), "M5", new Uri("https://example.org/q"), 5, 10, "", Now));
+        Assert.False(UsgsLinkShown("Source page ↗"));   // other events keep their words
     });
 }

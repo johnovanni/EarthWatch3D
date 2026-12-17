@@ -23,7 +23,11 @@ public static class VolcanoStyle
     public const double RingRadius = 12, RingWidth = 3;
     /// <summary>How close (in screen pixels) the mouse must be to a marker's center.</summary>
     public const double PickRadius = 10;
-    /// <summary>A name label starts this far right of the marker's center (outside the ring).</summary>
+    /// <summary>
+    /// Where a name label is placed, right of the marker's center. <see cref="GlobeCore.Wpf.Rendering.LabelOverlay.TryAdd"/>
+    /// starts the text 6 px further right, so it begins 16 px from the center: clear of the ring (its outer edge, dark edge
+    /// included, is 15 px out).
+    /// </summary>
     public const double LabelOffset = 10;
     public const double LabelFontSize = 12;
 

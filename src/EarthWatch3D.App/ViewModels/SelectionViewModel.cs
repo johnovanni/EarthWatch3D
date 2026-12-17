@@ -36,6 +36,8 @@ public sealed partial class SelectionViewModel : ObservableObject
     [ObservableProperty] private IReadOnlyList<(string Label, string Value)> _lines = NoLines;
     [ObservableProperty] private string _description = "";
     [ObservableProperty] private Uri? _link;
+    /// <summary>The first link's words: "Smithsonian page" for a volcano, "Source page" for anything else.</summary>
+    [ObservableProperty] private string _linkText = "Source page";
     /// <summary>A second link: a volcano's USGS notice (null when there is none).</summary>
     [ObservableProperty] private Uri? _moreLink;
     [ObservableProperty] private bool _isOpen;
@@ -56,6 +58,7 @@ public sealed partial class SelectionViewModel : ObservableObject
             _ => "",
         };
         Link = e?.Link;
+        LinkText = e is VolcanoMarker ? "Smithsonian page" : "Source page";
         MoreLink = e is VolcanoMarker { Alert: { } alert } ? alert.NoticeUrl : null;
     }
 

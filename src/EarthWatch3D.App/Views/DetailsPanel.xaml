@@ -73,7 +73,7 @@
                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" FontSize="12" Foreground="#D5DCE8"/>
             </ScrollViewer>
             <TextBlock Margin="0,10,0,0" Visibility="{Binding Link, Converter={x:Static local:NullToCollapsedConverter.Instance}}">
-                <Hyperlink x:Name="SourceLink" Foreground="#7FB6FF" Click="OnSourceLinkClick">Source page ↗</Hyperlink>
+                <Hyperlink x:Name="SourceLink" Foreground="#7FB6FF" Click="OnSourceLinkClick"><Run Text="{Binding LinkText, Mode=OneWay}"/><Run Text=" ↗"/></Hyperlink>
             </TextBlock>
             <!-- A second link: a volcano's USGS notice. -->
             <TextBlock Margin="0,6,0,0" Visibility="{Binding MoreLink, Converter={x:Static local:NullToCollapsedConverter.Instance}}">

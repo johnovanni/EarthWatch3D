@@ -29,6 +29,9 @@ public sealed class VolcanoOverlayLayer : OverlayLayer, IPickable
     /// <summary>The globe's radius in scene units: the markers sit on the surface.</summary>
     private const double SurfaceRadius = 1.0;
 
+    /// <summary>The country name of US volcanoes in the Smithsonian list (and the report), whose alerts USGS gives.</summary>
+    private const string UnitedStates = "United States";
+
     private static readonly Point[] Outer = VolcanoStyle.Triangle();
     private static readonly Point[] Inner = VolcanoStyle.Triangle(VolcanoStyle.EdgeWidth / 2 + VolcanoStyle.OutlineWidth);
 
@@ -173,11 +176,15 @@ public sealed class VolcanoOverlayLayer : OverlayLayer, IPickable
         return best is null ? null : new PickResult(LayerId, best, HoverText(best));
     }
 
-    /// <summary>The hover line; while the USGS checks fail, a volcano with an alert also says when the alerts were last checked.</summary>
+    /// <summary>
+    /// The hover line. While the USGS checks fail, a US volcano also says when the alerts were last checked: its alert, or
+    /// its having none, is as old as that check.
+    /// </summary>
     private string HoverText(VolcanoMarker m)
     {
         var text = VolcanoText.HoverText(m);
-        if (m.Alert is not null && _view is { AlertsState: AlertsState.Stale, AlertsCheckedUtc: { } at })
+        bool usAlertKnown = m.Alert is not null || m.Country == UnitedStates;
+        if (usAlertKnown && _view is { AlertsState: AlertsState.Stale, AlertsCheckedUtc: { } at })
             text += " · " + VolcanoText.AlertsAsOf(at, _vm.NowUtc);
         return text;
     }
