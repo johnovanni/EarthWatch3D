@@ -31,6 +31,11 @@ A Windows desktop app (C#, WPF, HelixToolkit) that shows a 3D Earth with what is
   30 days). Warnings are shown by default; watches, advisories and statements can be added.
 - **Severe storms** (NASA EONET, every 30 min): a dot with its recent track, for storms not already shown from NHC or
   GDACS.
+- **Volcanoes** (Smithsonian / USGS weekly report, and USGS alert levels; off by default): a triangle for each volcano in
+  this week's Weekly Volcanic Activity Report (filled white for new activity, outlined for continuing), with its name
+  beside the new ones, and a yellow, orange or red ring for a US volcano with a raised USGS alert. The card says which
+  report is shown and how old it is, and the US alert counts. The report is read every 3 hours and the alerts every 30 minutes;
+  both are saved, so an older time on the time bar shows the report and alerts that were current then.
 - **Hover and click:** hovering over an event shows a one-line tooltip; clicking it opens a details panel with a link
   to the source's own page.
 - **Lightning** (live only): flashes over the Americas and the Pacific from NOAA GOES (about every 20 seconds), coloured
@@ -141,7 +146,7 @@ with `dotnet test -c Release --filter Category=Perf`.
 | **Face Sun** / **Face Moon** (card) | Turn the globe so the point under the Sun or the Moon faces you |
 | Hover over an event | A one-line tooltip (quake, storm, alert area or EONET storm; also the Sun and Moon markers) |
 | Click an event | Open its details panel; click empty space, **×** or press Esc to close it |
-| Layer strip buttons | Show or hide earthquakes, cyclones, US alerts, EONET storms, lightning, clouds, temperature, boundaries (coastlines and country borders), plate boundaries; ☰ shows the labels |
+| Layer strip buttons | Show or hide earthquakes, cyclones, US alerts, EONET storms, volcanoes, lightning, clouds, temperature, boundaries (coastlines and country borders), plate boundaries; ☰ shows the labels |
 | **⋯** / **Display ▸** | Display options: minimum magnitude, 24 h or 7 days, alert types, night shade, day/night line |
 | ◀◀ ▾ / ▾ ▶▶ | Step the display time back or forward (10 min or 1 hour) |
 | Time slider | Pick any time in the last 7 days |
@@ -157,7 +162,7 @@ These command-line options are for checking the app without a screen capture too
 |---|---|
 | `--snapshot <png path>` | Once the globe image is shown, saves a picture of the window (rendered by the app itself, at the window's DPI) as a PNG and exits. Exit code 1 if saving failed. |
 | `--face-sun` | Once the globe image is shown, turns the camera to the Sun (as the Face Sun button does). With `--snapshot`, the picture is taken after the turn. |
-| `--layers <list>` | Switches the named layers on for this run only (nothing is saved): any of `quakes`, `cyclones`, `alerts`, `eonet`, `coastlines` (or `boundaries`, the same layer: the Boundaries button), `plates`, `lightning`, `clouds`, `temperature`, separated by commas, for example `--layers plates`. |
+| `--layers <list>` | Switches the named layers on for this run only (nothing is saved): any of `quakes`, `cyclones`, `alerts`, `eonet`, `volcanoes`, `coastlines` (or `boundaries`, the same layer: the Boundaries button), `plates`, `lightning`, `clouds`, `temperature`, separated by commas, for example `--layers plates`. |
 | `--climate-year <year>` | Turns Temperature on in its Climate view at that year (1880 up to this year), for this run only (no setting is saved; a record that has to be downloaded is kept as usual). If the record has no map for that year, the nearest year it has is shown, and the log says so. With `--offline-samples` the record has four years: 1880, 1881, 2025 and 2026 to November. A year outside the range shows a message saying what is wrong, and the app closes. |
 | `--look-at <lat,lon>` | Once the globe image is shown, turns the camera at once to look straight down on that point, in degrees (north and east positive), for example `--look-at 10,-165`. |
 | `--delay-ms <N>` | With `--snapshot`: wait N milliseconds before the picture (default 1500). |
@@ -234,6 +239,13 @@ measured numbers are in [docs/perf.md](docs/perf.md).
   Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies (the About window gives the
   date the saved data was accessed). Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys.
   Res. Atmos., 129(17), e2023JD040179, [doi:10.1029/2023JD040179](https://doi.org/10.1029/2023JD040179).
+- **Volcanoes:** the [Weekly Volcanic Activity Report](https://volcano.si.edu/reports_weekly.cfm) of the Smithsonian
+  Institution's Global Volcanism Program and the US Geological Survey, and the alert levels of the
+  [USGS Volcano Hazards Program](https://www.usgs.gov/programs/VHP) (public domain). The app also bundles the Global
+  Volcanism Program's list of volcanoes ([volcano.si.edu](https://volcano.si.edu/)), used for names and places. The
+  Smithsonian's data is free for personal, educational and other non-commercial use with credit; commercial use needs the
+  Smithsonian's written permission. The bundled volcano list is Smithsonian data under those terms and is not covered by
+  this app's MIT license.
 - **Severe storms:** [NASA EONET](https://eonet.gsfc.nasa.gov/), the Earth Observatory Natural Event Tracker.
 
 The data sources, their URLs and how often they are read are listed in [docs/data-sources.md](docs/data-sources.md).
@@ -242,4 +254,4 @@ The events are shown for interest, not for safety decisions: follow your local w
 ## Licence
 
 EarthWatch3D's own code is under the MIT licence: see [LICENSE](LICENSE). The data and libraries credited above keep
-their own terms (`THIRD-PARTY-NOTICES.txt`).
+their own terms (`THIRD-PARTY-NOTICES.txt`); in particular the bundled Smithsonian volcano list is not MIT-licensed (see Credits).

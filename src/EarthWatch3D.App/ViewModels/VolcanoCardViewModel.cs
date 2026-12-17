@@ -113,14 +113,22 @@ public sealed partial class VolcanoCardViewModel : ObservableObject
         return lines;
     }
 
-    // "US alerts: 1 Watch, 2 Advisory" (Warning, Watch, Advisory; none left out), or that none is above normal.
+    // "US alerts: 1 Watch, 2 Advisory" (Warning, Watch, Advisory; none left out), then any other level as sent
+    // ("1 other (UNASSIGNED)"); "no US volcano above normal" only when there is no alert at all.
     private static string Counts(IReadOnlyList<UsgsAlert> alerts)
     {
+        bool Is(UsgsAlert a, string level) => string.Equals(a.AlertLevel?.Trim(), level, StringComparison.OrdinalIgnoreCase);
         var parts = Levels
-            .Select(level => (level, n: alerts.Count(a => string.Equals(a.AlertLevel?.Trim(), level, StringComparison.OrdinalIgnoreCase))))
+            .Select(level => (level, n: alerts.Count(a => Is(a, level))))
             .Where(p => p.n > 0)
             .Select(p => $"{p.n} {p.level}")
             .ToList();
+        var other = alerts.Where(a => !Levels.Any(l => Is(a, l))).ToList();
+        if (other.Count > 0)
+        {
+            var named = other.Select(a => a.AlertLevel?.Trim() is { Length: > 0 } l ? l : "no level").Distinct();
+            parts.Add($"{other.Count} other ({string.Join(", ", named)})");
+        }
         return parts.Count == 0 ? "No US volcano above normal" : "US alerts: " + string.Join(", ", parts);
     }
 

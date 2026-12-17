@@ -43,8 +43,7 @@ weeks old without saying so; text changed from what the source said.
 Its tooltip is the layer's key (as the other layers have): the shapes, the USGS colors, the sources, and the report's
 dates. `--layers volcanoes` turns it on for diagnostics.
 
-**Markers** (scene layer, like the earthquake discs, flat on the globe and the same size on screen at any zoom as the
-quake discs of M5):
+**Markers** (drawn on the overlay canvas at a constant screen size at any zoom, about the size of the quake discs of M5):
 - A volcano in this week's report: a **triangle pointing up**. **Filled white** for "New Eruptive Activity", **white
   outline with a dark interior** for "Continuing Eruptive Activity". A thin dark edge keeps it visible over clouds and
   bright land.

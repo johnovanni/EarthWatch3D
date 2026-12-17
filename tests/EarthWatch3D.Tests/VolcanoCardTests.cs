@@ -60,6 +60,20 @@ public sealed class VolcanoCardTests
     }
 
     [Fact]
+    public void AnUnknownLevelIsCountedAsOtherAndNeverCalledNormal()
+    {
+        var r = Make();
+        r.Store.AddReport(Report());
+        r.Store.AddAlerts([Alert(1, "WATCH"), Alert(2, "UNASSIGNED")]);
+        Assert.Equal("US alerts: 1 Watch, 1 other (UNASSIGNED)", r.Lines[1]);
+
+        var only = Make();
+        only.Store.AddReport(Report());
+        only.Store.AddAlerts([Alert(1, "UNASSIGNED")]);
+        Assert.Equal("US alerts: 1 other (UNASSIGNED)", only.Lines[1]);
+    }
+
+    [Fact]
     public void NoneAboveNormalIsSaidAsThat()
     {
         var r = Make();

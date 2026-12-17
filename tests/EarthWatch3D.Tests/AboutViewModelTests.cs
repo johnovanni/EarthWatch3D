@@ -37,6 +37,17 @@ public class AboutViewModelTests
             Assert.Contains(needle, text);
     }
 
+    [Theory]
+    [InlineData("Smithsonian / USGS", "Weekly Volcanic Activity Report, Smithsonian Institution and US Geological Survey", "https://volcano.si.edu/reports_weekly.cfm")]
+    [InlineData("USGS Volcano Hazards", "Volcano alerts: US Geological Survey Volcano Hazards Program (public domain)", "https://www.usgs.gov/programs/VHP")]
+    [InlineData("Global Volcanism Program", null, "https://volcano.si.edu/")]
+    public void TheVolcanoSourcesAreCredited(string name, string? text, string url)
+    {
+        var credit = Assert.Single(Make().Credits, c => c.Name == name);
+        Assert.Equal(text ?? EarthWatch3D.Core.Volcanoes.VolcanoList.Bundled.Citation, credit.Text);
+        Assert.Equal(url, credit.Url);
+    }
+
     [Fact]
     public void TheTemperatureModelIsCredited()
     {
