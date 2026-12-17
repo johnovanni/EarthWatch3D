@@ -409,6 +409,13 @@ Checked 2026-12-15, also by the live test (`TemperatureLiveTests`, `Category=Net
 - Samples: `tests/Samples/gistemp_sample.nc.gz` (the same file cut down to the years 1880, 1881, 2025 and 2026 to November) and
   `gistemp_global.csv` (NASA's whole table). Offline runs serve these for both URLs, so the record has four years.
 
+## 13. Volcanoes (Volcanoes layer)
+
+- Weekly Volcanic Activity Report (Smithsonian Institution Global Volcanism Program and USGS): `https://volcano.si.edu/news/WeeklyVolcanoRSS.xml`, read every 3 hours. RSS, ISO-8859-1 (declared in its XML header). Gives, for the week, each volcano with its number, name, country, whether the activity is new or continuing, and the report text. A new report comes out each Wednesday. Terms: free for personal, educational and other non-commercial use with credit; commercial use needs the Smithsonian's written permission.
+- USGS elevated volcanoes: `https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes`, read every 30 minutes. JSON; gives each US volcano above normal with its alert level, aviation color code and the time the notice was sent. An empty list means none above normal. Public domain.
+- Bundled list: `src/EarthWatch3D.Core/Volcanoes/holocene-volcanoes.csv`, the Global Volcanism Program's Holocene volcanoes (number, name, country, latitude, longitude), used to place and name each volcano. It is rebuilt by hand with `tools/make-volcano-list.py` (the version and release date are passed in; see its header). Smithsonian data under the terms above; not covered by the app's MIT license.
+- Saved separately from the event cache (`volcanoes.json`) so an older time on the time bar shows the report and alerts that were current then.
+
 ## Spec impact
 
 Differences from spec section 5. The spec has **not** been edited; the controller decides.

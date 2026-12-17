@@ -78,7 +78,8 @@ public sealed partial class VolcanoCardViewModel : ObservableObject
         // The report.
         if (v.Week is { } week)
         {
-            lines.Add($"Weekly report for {VolcanoText.ReportDates(week.From, week.To)} (Smithsonian / USGS)");
+            lines.Add($"Weekly report for {VolcanoText.ReportDates(week.From, week.To)}");
+            lines.Add("Smithsonian / USGS");
             if (DateOnly.FromDateTime(displayUtc) > week.To.AddDays(OldAfterDays))
                 lines.Add("No newer report yet. Smithsonian publishes one each Wednesday.");
             if (v.ReportCheckFailing)

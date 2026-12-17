@@ -47,7 +47,7 @@ public sealed class VolcanoCardTests
         var r = Make();
         r.Store.AddReport(Report());
         r.Store.AddAlerts([Alert(1, "ADVISORY"), Alert(2, "WATCH"), Alert(3, "Advisory")]);
-        Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026 (Smithsonian / USGS)", "US alerts: 1 Watch, 2 Advisory"], r.Lines);
+        Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026", "Smithsonian / USGS", "US alerts: 1 Watch, 2 Advisory"], r.Lines);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class VolcanoCardTests
         var r = Make();
         r.Store.AddReport(Report());
         r.Store.AddAlerts([Alert(1, "ADVISORY"), Alert(2, "WARNING"), Alert(3, "WATCH")]);
-        Assert.Equal("US alerts: 1 Warning, 1 Watch, 1 Advisory", r.Lines[1]);
+        Assert.Equal("US alerts: 1 Warning, 1 Watch, 1 Advisory", r.Lines[2]);
     }
 
     [Fact]
@@ -65,12 +65,12 @@ public sealed class VolcanoCardTests
         var r = Make();
         r.Store.AddReport(Report());
         r.Store.AddAlerts([Alert(1, "WATCH"), Alert(2, "UNASSIGNED")]);
-        Assert.Equal("US alerts: 1 Watch, 1 other (UNASSIGNED)", r.Lines[1]);
+        Assert.Equal("US alerts: 1 Watch, 1 other (UNASSIGNED)", r.Lines[2]);
 
         var only = Make();
         only.Store.AddReport(Report());
         only.Store.AddAlerts([Alert(1, "UNASSIGNED")]);
-        Assert.Equal("US alerts: 1 other (UNASSIGNED)", only.Lines[1]);
+        Assert.Equal("US alerts: 1 other (UNASSIGNED)", only.Lines[2]);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class VolcanoCardTests
         var r = Make();
         r.Store.AddReport(Report());
         r.Store.AddAlerts([]);
-        Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026 (Smithsonian / USGS)", "No US volcano above normal"], r.Lines);
+        Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026", "Smithsonian / USGS", "No US volcano above normal"], r.Lines);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class VolcanoCardTests
         var thread = new Thread(() => r.Store.AddReport(Report()));
         thread.Start();
         thread.Join();
-        Assert.Equal("Weekly report for 26 Nov–2 Dec 2026 (Smithsonian / USGS)", r.Lines[0]);
+        Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026", "Smithsonian / USGS"], r.Lines.Take(2));
     }
 
     [Fact]
