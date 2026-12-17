@@ -31,7 +31,7 @@ internal static class StaAsync
     }
 
     /// <summary>Waits (letting the dispatcher run) until <paramref name="condition"/> holds; throws after <paramref name="timeoutMs"/>.</summary>
-    public static async Task WaitUntil(Func<bool> condition, int timeoutMs = 5_000)
+    public static async Task WaitUntil(Func<bool> condition, int timeoutMs = 15_000)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (!condition())

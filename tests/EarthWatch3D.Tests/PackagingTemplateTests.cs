@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Media.Imaging;
 using System.Xml.Linq;
+using EarthWatch3D.Core;
 
 namespace EarthWatch3D.Tests;
 
@@ -190,5 +191,23 @@ public class PackagingTemplateTests
 
         Assert.DoesNotContain("tools.proj", File.ReadAllText(Path.Combine(repo, "EarthWatch3D.sln")));
         Assert.True(File.Exists(Path.Combine(repo, "packaging", "priconfig.xml")), "packaging/priconfig.xml is missing");
+    }
+
+    [Fact]   // EarthWatch3D.iss: the new name everywhere people look, and an update that replaces the old version
+    public void InstallerShowsTheDisplayNameAndStillUpdatesOlderVersions()
+    {
+        var iss = File.ReadAllLines(Path.Combine(RepoRoot(), "packaging", "installer", "EarthWatch3D.iss"));
+        Assert.Contains($"#define AppName \"{AppInfo.DisplayName}\"", iss);
+        Assert.Contains("AppName={#AppName}", iss);
+        Assert.Contains("UninstallDisplayName={#AppName}", iss);
+        Assert.Contains(iss, l => l.StartsWith(@"Name: ""{autoprograms}\Qapow\{#AppName}"""));
+        Assert.Contains(iss, l => l.StartsWith(@"Name: ""{autodesktop}\{#AppName}"""));
+
+        // The same program to Windows, in the same folder, without the old shortcuts beside the new ones.
+        Assert.Contains("AppId={{F5ED128E-15B1-403B-9C11-F81F253842FE}", iss);
+        Assert.Contains("#define AppFolder \"EarthWatch3D\"", iss);
+        Assert.Contains(@"DefaultDirName={autopf}\Qapow\{#AppFolder}", iss);
+        Assert.Contains(@"Type: files; Name: ""{autoprograms}\Qapow\{#AppFolder}.lnk""", iss);
+        Assert.Contains(@"Type: files; Name: ""{autodesktop}\{#AppFolder}.lnk""; Tasks: desktopicon", iss);
     }
 }

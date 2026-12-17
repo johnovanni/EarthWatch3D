@@ -1,0 +1,12 @@
+<UserControl x:Class="EarthWatch3D.App.Views.StatusArea"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:EarthWatch3D.App.Views">
+    <!-- The right end of the time bar and of the year bar. Their DataContexts differ, so this binds to MainViewModel.Status
+         through the window. -->
+    <StackPanel Orientation="Horizontal">
+        <local:StatusStrip VerticalAlignment="Center" DataContext="{Binding DataContext.Status, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <TextBlock FontFamily="Consolas" FontSize="12" Foreground="#C8CDD8" Margin="10,0,0,0" VerticalAlignment="Center"
+                   Text="{Binding DataContext.Status.DownloadText, RelativeSource={RelativeSource AncestorType=Window}}"/>
+    </StackPanel>
+</UserControl>

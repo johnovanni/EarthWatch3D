@@ -244,3 +244,72 @@ Release build, live (1,861 quakes, 1,581 alerts), one run, the same command as a
 | Working set after the bench | 1,087 MB (1,021 MB private, 451 MB managed) |
 
 Above the 30 fps target, and in line with the 25,000-flash figure (38.6 fps).
+
+## Temperature plan, Task 5: a grid over the whole globe
+
+Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `TemperatureLayerPerfTests` composes
+the 4096×2048 image nine times after a warm-up and takes the median, with the temperature layer and without it (the
+light as the app sets it while Temperature is on: no night shading, no day/night line). Target: under 150 ms each.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~TemperatureLayerPerf" --logger "console;verbosity=detailed"
+```
+
+| Grid | Without the layer | First version (every pixel looked up from its latitude and longitude) | Shipped |
+|---|---|---|---|
+| Now: a real 1440×721 map, smooth | 3 to 7 ms | 129, 140 ms | **55 to 105 ms** (6 runs) |
+| Climate: 180×90 squares, about 5% without data | 4 to 10 ms | 111, 109 ms | **27 to 47 ms** (6 runs) |
+
+The first version met the target, but with little to spare: a small variant of it took 178 ms in one run on the same
+map. So each image column's place on the grid is now worked out once (`ScalarGrid.LocateLongitude`), each row's once per
+row, and a color is kept while the value stays the same. The pixels are the same as before; a test compares them with
+the plain lookup. The same build's runs differ by up to 2× (a laptop, and probably other work on it at the time). The
+slowest single compose of the shipped version was 175 ms, the first of its nine. If it is ever too slow, the color
+lookup (`ColorScale.Argb`, about 78 ms when measured alone in the first version) is the next thing to speed up.
+
+## Temperature plan, Task 10: a year change and the first opening of Climate
+
+Measured **2026-12-15** (evening, local time), same machine, Release build, not in the app: the Perf test `ClimateYearPerfTests` takes NASA's real maps
+(the four years of the sample file), colors a year's map into an image layer and composes the 4096×2048 globe image with the dark
+coastlines (no borders, no clouds, the light as the app sets it while Temperature is on). That is everything between having the
+maps in memory and the finished image; what WPF then does to show it is not in the figures. Target: under 250 ms each.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~ClimateYearPerf" --logger "console;verbosity=detailed"
+```
+
+| What | Runs | Result |
+|---|---|---|
+| A year change (a composer that has composed before; 18 changes among the four years) | 18 | median **51 ms**, slowest **70 ms** |
+| The first opening of Climate (a new composer, nothing warmed up; the first run of the process also pays for JIT) | 5 | **54 ms** cold, then 36 to 66 ms (median 57 ms) |
+
+Both are well under the 250 ms target. One run of the test on one laptop, with other work on it: the figures of the Now map in
+Task 5 differed by up to 2× from run to run. Reading the saved record the first time Climate is opened (about 30 ms, off the UI
+thread) is not included.
+
+Memory, calculated and not measured: the record stays in memory once it has been read, 147 years of 180×90 values of 4 bytes, about
+9.5 MB.
+
+## Temperature plan, Stage 1 fixes: dark edges with 25,000 flashes
+
+Measured **2026-12-15**, same machine, Release build, not in the app: the Perf test `LightningEdgePerfTests` turns a globe
+(4096×2048 image, 1100×680 pixels) with 25,000 random flashes, 25 frames of each kind drawn in turn, and compares each
+frame with the plain one beside it. Other work was running on the machine. WPF draws these pictures in software, so a whole
+frame takes far longer than in the app, where the graphics card does it; the work on the UI thread is the app's own. Limit:
+a frame at most 20% longer.
+
+```
+dotnet test tests/EarthWatch3D.Tests -c Release --filter "FullyQualifiedName~LightningEdgePerf" --logger "console;verbosity=detailed"
+```
+
+| Flashes (two runs) | UI thread | Whole frame, median | Against plain |
+|---|---|---|---|
+| None | 0 ms | 312, 302 ms | |
+| Plain (Temperature off) | 2.2, 2.5 ms | 694, 641 ms | 1 |
+| **With a dark edge (Temperature on), shipped** | 2.6, 2.4 ms | 628, 587 ms | **0.92, 0.90** |
+| Plain, over a second set of larger dark points | 5.0, 5.3 ms | 1,061, 1,065 ms | 1.62, 1.62 |
+
+The second set was the first idea. It costs too much, and its squares lie at the same depth as the flashes, so some cover
+the flashes they should set off. The shipped edge is part of the flash's own square: a small picture of the mark instead
+of one color, so there are as many triangles as before. It is even a little faster, probably because
+Helix gives a plain point two materials (black, then its color) and this has one. The frame rate in the app with edges was not measured.

@@ -10,6 +10,7 @@ using EarthWatch3D.Core.Events;
 namespace EarthWatch3D.Tests;
 
 /// <summary>Every piece of text shown on the dark cards must be light, so it reads against the dark background.</summary>
+[Collection(ViewTests.Name)]
 public class CardReadabilityTests
 {
     private static readonly DateTime T = new(2026, 11, 12, 6, 0, 0, DateTimeKind.Utc);
@@ -59,6 +60,26 @@ public class CardReadabilityTests
     }
 
     [Fact]
+    public void AllTemperatureCardTextIsLightAndLargeEnough()
+    {
+        Sta.Run(() =>
+        {
+            var vm = new TemperatureViewModel { IsOn = true, Map = TemperatureTestMaps.Map(19), Message = "Loading temperatures…" };
+            var card = new TemperatureCard { DataContext = vm };
+            card.Measure(new Size(600, 400));
+            card.Arrange(new Rect(0, 0, 600, 400));
+            card.UpdateLayout();
+            AssertAllLight(card, 19);   // title, 6 x 2 labels, 2 units, detail, source, what is hidden, message
+            var texts = Descendants(card).OfType<TextBlock>().Where(t => Shown(t, card)).ToList();
+            Assert.All(texts, t => Assert.True(t.FontSize >= 13, $"'{TextOf(t)}' is {t.FontSize}"));
+            Assert.All(texts, t => Assert.True(t.DesiredSize.Width <= t.RenderSize.Width + t.Margin.Left + t.Margin.Right + 0.5, $"'{TextOf(t)}' is cut off"));
+            foreach (var s in new[] { "Temperature", "Air 2 m above ground, 15 Dec 19:00 UTC", "NOAA GFS weather model, not thermometer readings",
+                                      "Clouds and night shading are hidden", "Loading temperatures…", "°F", "°C", "−40", "122", "50" })
+                Assert.Contains(s, texts.Select(TextOf));
+        });
+    }
+
+    [Fact]
     public void AllSettingsWindowTextIsLight()
     {
         Sta.Run(() =>
@@ -75,6 +96,7 @@ public class CardReadabilityTests
             content.Arrange(new Rect(0, 0, 440, 900));
             content.UpdateLayout();
             AssertAllLight(content, 10);
+            Assert.Contains("The Climate maps are one download of about 26 MB", string.Join(" ", Descendants(content).OfType<TextBlock>().Select(TextOf)));
             // The key section says what the key is for, and how to remove the key.
             var texts = Descendants(content).OfType<TextBlock>().Select(TextOf).ToList();
             Assert.Contains(EarthWatch3D.App.Rendering.LightningLayer.SettingsKeyNote, texts);
@@ -96,6 +118,8 @@ public class CardReadabilityTests
             content.UpdateLayout();
             AssertAllLight(content, 20);
             var texts = Descendants(content).OfType<TextBlock>().Select(TextOf).ToList();
+            Assert.Equal("About Qapow EarthWatch3D", window.Title);
+            Assert.Equal(["Qapow EarthWatch3D", vm.Version, "© 2026 John M. Apolloni", "Built with Claude, an AI made by Anthropic"], texts.Take(4));
             Assert.Contains("Live earthquakes, storms and lightning on a 3D globe.", texts);
             Assert.Contains("Shown for interest, not for safety decisions: follow your local weather service and authorities.", texts);
         });
@@ -130,7 +154,10 @@ public class CardReadabilityTests
             content.UpdateLayout();
             AssertAllLight(content, 8);
             var texts = string.Join(" ", Descendants(content).OfType<TextBlock>().Select(TextOf));
+            Assert.Equal("Welcome to Qapow EarthWatch3D", window.Title);
+            Assert.StartsWith("Welcome to Qapow EarthWatch3D ", texts);
             Assert.Contains("Shown for interest, not for safety decisions.", texts);
+            Assert.Contains("its Climate view about 26 MB the first time", texts);
         });
     }
 

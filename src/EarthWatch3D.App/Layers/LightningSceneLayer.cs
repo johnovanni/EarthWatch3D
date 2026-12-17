@@ -38,6 +38,13 @@ public sealed class LightningSceneLayer : SceneLayer
         _vm.Timeline.PropertyChanged += OnTimelineChanged;
     }
 
+    /// <summary>The flashes are drawn over the bright temperature colors: they have a dark edge.</summary>
+    public bool OverTemperature
+    {
+        get => _lightning.OverTemperature;
+        set => _lightning.OverTemperature = value;   // WPF draws the points again by itself
+    }
+
     /// <summary>Nothing to do on a scene update: the flashes are points on the globe, rebuilt from the feed and the clock.</summary>
     public override void Update(SceneContext ctx) { }
 

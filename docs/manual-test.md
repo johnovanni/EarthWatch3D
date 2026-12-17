@@ -78,14 +78,21 @@ today, use the offline samples instead (see [Offline samples](#offline-samples) 
 
 ## Status dots and the network
 
-The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET, then the lightning, clouds and
-**Borders** dots). Hover over one for its last update time or its error.
+The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET, then the lightning, clouds,
+**Temperature**, **Climate** and **Borders** dots). Hover over one for its last update time or its error.
 
 - [ ] **Borders:** within a minute of starting with the network on, the last dot, **Borders**, turns green. Its
       tooltip reads "Borders: updated …" and "Using Natural Earth 5.1.2 (2022-05-13); no newer release" (until
       Natural Earth publishes a newer release). It asks GitHub once a day, a few KB. If a newer release is ever
       rejected by the app's checks, the dot turns **amber** with "needs attention" and the reason, and the borders
       stay as they were. The daily download limit turns it **blue** (paused) like lightning.
+- [ ] **Temperature:** the dot is gray while the layer is off, and green within about 10 seconds of switching it on; its tooltip
+      then says for example "Last downloaded: 15 Dec 19:00 UTC, from the 12:00 UTC run". It turns gray again within about 5
+      seconds of switching the layer off, whatever color it had.
+- [ ] **Climate:** the dot is gray until Climate is opened on the Temperature card, and green once the record is there; its
+      tooltip then says for example "NASA GISTEMP to Nov 2026, checked 15 Dec 2026". It turns gray again within about 5
+      seconds of going back to **Now** (after a download that has begun is finished). Amber with "NASA's newer file couldn't
+      be used; …" means that NASA's newest file could not be read or looked incomplete, and the saved maps are kept.
 - [ ] With the network on, the five event dots turn green within a minute of starting.
 - [ ] **Unplug the network** (or turn Wi-Fi off) and wait. Each dot turns **amber** at its next failed update and
       **red** after three failures in a row. USGS and NWS do this within about 2–4 minutes; GDACS and NHC update every
@@ -109,6 +116,57 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       flashes disappear, and come back when you press **NOW**. (Lightning is live only.)
 - [ ] **Clouds on/off:** the cloud button shows and hides the live cloud layer (it is off by default); there is no
       black gap in the clouds between 60° N and 60° S, and the globe looks as before with it off.
+- [ ] **Temperature on/off:** the thermometer button (off by default) colors the whole globe by air temperature within about
+      10 seconds, with dark coastlines and no clouds or night shading. The card at the lower left shows the legend in °F and
+      °C, "Air 2 m above ground, … UTC", "NOAA GFS weather model, not thermometer readings" and "Clouds and night shading are
+      hidden". Lightning flashes, quakes and storms have a dark edge, so they show on every color. Turning it off brings back
+      the globe as it was, clouds and night side included. The choice is remembered after a restart.
+- [ ] **Temperature readings:** pointing at the globe shows for example "41 °F (5 °C) · 45.0°N 93.3°W", and its color matches the
+      legend. Pointing at a quake or storm still shows that event. With a details panel open, clicking empty globe closes it.
+- [ ] **Temperature in replay:** step back 1 hour: the card may say "Loading temperatures…" for some seconds, then names the new
+      hour; the legend does not move. Play at 3600×: the maps follow, and the card always names the hour of the colors on the
+      globe, not the clock's. Rest the pointer on one place while it plays: the number changes with the colors.
+- [ ] **Temperature without a map:** unplug the network and step back to an hour not seen before: the old colors go and the
+      card says "No temperature map for … UTC. Still trying." (the **Temperature** dot turns amber). Plugged in again, the map
+      comes by itself.
+- [ ] **Temperature left on for an evening:** in the morning the card names the hour nearest now, the colors and the reading under
+      a resting pointer are that hour's, and **Today: … MB** has grown by about 1 MB an hour for it.
+- [ ] **Temperature after sleep:** let the computer sleep for a few hours with the layer on, and wake it. Within about 10
+      seconds the card names the hour nearest now.
+- [ ] **Climate, first time:** with Temperature on, press **Climate** on the card (nothing was saved from before: delete
+      `cache\climate` in the data folder first). The card says "Downloading NASA's record: n of about 26 MB" with the figure
+      rising, then shows 2025 (the last complete year) in large type, "Difference from the 1951–1980 average", NASA's global
+      average ("+2.1 °F (+1.2 °C) vs. 1951–1980 average" for 2025) and a small graph with a marker at that year and a hollow
+      ring beside it, the same ring as at "2026 so far" below the graph. The year bar replaces the time bar. **Today: … MB**
+      has grown by about 26 MB.
+- [ ] **Climate colors and words:** white is the average, blue cooler, red warmer, **gray no data** (1880 has much more of it
+      than 2025). The card says "NASA GISTEMP v4. Color spreads up to 1,200 km from each station. Air over land and sea ice,
+      surface water over open sea. NASA may revise recent months." Pointing at the globe gives for example "+2.3 °F (+1.3 °C)
+      vs. 1951–1980 · 2025 · 52.0°N 3.0°W", and the legend's signs and °F figures follow ×1.8 only (+4 °C is +7.2 °F). The
+      squares are drawn as squares, not smoothed. Coastlines are dark.
+- [ ] **Climate, Play:** right after opening Climate (at 2025), press **Play** once: it starts at 1880, the years go by at
+      about 4 a second (about 37 seconds in all), the graph's marker moves with them and Play stops at the last year, which
+      is labeled "2026 so far (Jan–Nov)" (hollow ring on the graph). Pressed again there, it starts again at 1880. Paused at
+      an earlier year, such as 1950, it goes on from there.
+- [ ] **Climate, choosing years:** drag the slider, click the graph, press −1 and +1. In February to June, when the last year
+      has fewer than 6 months, the card says for that year "Only 1 month so far: single months swing more than whole years."
+      (with the right number), and the graph is a little lower to make room. Pointing while it plays gives the reading of the
+      year on the globe.
+- [ ] **Live events are hidden in Climate:** quakes, storms, alerts, lightning, labels and the Sun and Moon are not drawn or
+      clickable, and a quake's details panel closes. The layer strip's buttons keep their settings. **Now** (or switching
+      Temperature off) brings all of them back, and the time bar as you left it: still live, or paused at the same replay time.
+      While Climate is open, lightning stops downloading (**Today: … MB** grows much more slowly); the other sources go on.
+- [ ] **Climate again:** close the app, start it, switch Temperature on and press **Climate**: the saved maps show within a
+      second, with no download (**Today** does not grow by 26 MB). The record is about 6 MB in `cache\climate`. NASA is asked
+      again at most once a day, and the maps are downloaded again only when NASA has published a new version.
+- [ ] **Climate offline:** unplug the network with maps saved: they still show, and the card says "Showing NASA's record from
+      … Couldn't check for a newer one." only if the check was due. With nothing saved (delete `cache\climate`), the card
+      says "Couldn't download NASA's record. Still trying." and **Try again** downloads it once the network is back. With the
+      daily limit reached and nothing saved, it says "Paused: daily download limit reached"; with maps saved and a check due,
+      "Showing NASA's record from … Not checked today: daily download limit reached."
+- [ ] **About:** the Data and imagery list names NASA GISTEMP with "GISTEMP Team, … Dataset accessed YYYY-MM-DD at
+      https://data.giss.nasa.gov/gistemp/." (the date the saved maps were last changed; no date until a download has been
+      made), and Lenssen et al. 2024 with its DOI.
 - [ ] **Settings, no key:** open Settings (gear). With the EUMETSAT key and secret empty, **Test** says a key is needed
       and nothing is saved. The **MTG** dot is grey ("not set up") and the lightning legend's MTG line says
       "MTG: not set up (Settings)".
@@ -130,7 +188,8 @@ The dots at the bottom right are the data sources (USGS, GDACS, NHC, NWS, EONET,
       minutes of it at 5 minutes); that is the Meteosat rhythm, not a fault. The 15-minute window or longer has no gap.
 - [ ] **Daily limit:** in Settings set the daily limit to **10** MB and Save. As soon as **Today:** reaches 10 MB the
       GLM dots and the **MTG** dot turn **blue** (paused; the legend says "MTG: paused (daily limit)"), the status bar reads **Today: … MB (limit reached)**, no new flashes arrive, and
-      the other layers keep updating. Turning lightning off then turns the GLM and MTG dots grey (idle, "Not polled right
+      the other layers keep updating. With Temperature on, its dot turns blue too, and from the next hour the card says
+      "Paused: daily download limit reached". Turning lightning off then turns the GLM and MTG dots grey (idle, "Not polled right
       now"). Setting the limit to
       empty (no limit) resumes lightning at the next update (within 20 s). The count is kept when you restart the app
       on the same day.
@@ -166,6 +225,8 @@ If an unpackaged EarthWatch3D is running (`dotnet run`), close it first.
       `%LOCALAPPDATA%\Packages\johnovanni.EarthWatch3D_…\LocalCache\Local\EarthWatch3D` (with the real path, not
       `%LOCALAPPDATA%\EarthWatch3D`), and **Open** opens that folder in Explorer, holding `settings.json`, the cache
       and `logs`.
+- [ ] **Name:** the title bar reads **Qapow EarthWatch3D**; About and Welcome use the same name, and About shows the
+      copyright and "Built with Claude, an AI made by Anthropic" under the version.
 - [ ] **About links and notices:** in About, clicking a credit link opens the page in the browser; **Licence texts**
       opens `THIRD-PARTY-NOTICES.txt` from the package folder (it lists WPF and points to
       `THIRD-PARTY-NOTICES-DOTNET-RUNTIME.txt` next to it).
@@ -208,6 +269,25 @@ dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\
 The third command shows the lightning samples (the GLM files are from 19:00 UTC, so a 15-minute window ending at
 19:10 holds them; at 20:00 they would already have faded out): about 700 flashes over South America in orange age
 colours, plus clouds. The **Today:** figure counts the sample files' bytes.
+
+For the temperature sample (one map, valid 2026-12-15 19:00 UTC):
+
+```
+dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\Samples --display-time 2026-12-15T19:00:00Z --layers temperature,coastlines --look-at 20,20
+```
+
+Expect the colors of `docs\superpowers\specs\images\2026-12-15-temperature-now.png` with dark coastlines. Stepping back an hour
+says there is no map: the samples hold only this one.
+
+For the Climate view (`--climate-year` turns Temperature on in Climate for this run only; the record has four years):
+
+```
+dotnet run --project src/EarthWatch3D.App -c Release -- --offline-samples tests\Samples --climate-year 2025 --layers coastlines --look-at 35,-60
+```
+
+Expect the colors of `docs\superpowers\specs\images\2026-12-15-temperature-climate.png` (2025): mostly red on land, the Arctic
+reddest, little blue. The slider moves among the four years the record has: 1880, 1881, 2025 and "2026 so far (Jan–Nov)". `--climate-year 1900` shows 1881,
+the nearest, and the log says so.
 
 The window title ends with **— SAMPLE DATA (offline)** and the readout says **SAMPLE 11 Nov 20:00 UTC** (never
 LIVE), with all five dots green. The LIVE button reads **NOW** and is not lit red. Stepping back shows REPLAY as usual; **NOW** returns to SAMPLE. The app uses a

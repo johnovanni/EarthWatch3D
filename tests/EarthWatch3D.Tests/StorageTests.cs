@@ -79,6 +79,7 @@ public sealed class StorageTests : IDisposable
         var s = new SettingsStore(_paths, new NullLog()).Load();
         Assert.False(s.ShowQuakes);
         Assert.Equal(2.5, s.MinMagnitude);
+        Assert.False(s.ShowTemperature);   // a settings file from before Temperature: off, it downloads data
     }
 
     [Fact]

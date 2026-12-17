@@ -1,9 +1,13 @@
 <Window x:Class="EarthWatch3D.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:EarthWatch3D.Core;assembly=EarthWatch3D.Core"
         xmlns:helix="http://helix-toolkit.org/wpf"
         xmlns:views="clr-namespace:EarthWatch3D.App.Views"
-        Title="EarthWatch3D" Icon="/EarthWatch3D.App;component/app.ico" Height="720" Width="1100" Background="#04060E">
+        Title="{x:Static core:AppInfo.DisplayName}" Icon="/EarthWatch3D.App;component/app.ico" Height="720" Width="1100" Background="#04060E">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="B2V"/>
+    </Window.Resources>
     <!-- The globe, markers, overlay and camera input are wired by Controllers/SceneController. -->
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
@@ -36,10 +40,17 @@
                 </ModelVisual3D.Content>
             </ModelVisual3D>
         </helix:HelixViewport3D>
-        <views:SunMoonCard x:Name="Card" Grid.Row="0" DataContext="{Binding SunMoon}"/>
+        <!-- While the globe shows a year of the climate record, nothing live is shown, and the year bar takes the time bar's place. -->
+        <views:SunMoonCard x:Name="Card" Grid.Row="0" DataContext="{Binding SunMoon}"
+                           Visibility="{Binding DataContext.Temperature.IsClimate, ElementName=Root, Converter={x:Static views:TrueToCollapsedConverter.Instance}}"/>
         <Canvas x:Name="Overlay" Grid.Row="0" IsHitTestVisible="False"/>
         <views:LayerStrip x:Name="Strip" Grid.Row="0"/>
+        <views:TemperatureCard x:Name="TemperatureCard" Grid.Row="0" DataContext="{Binding Temperature}"
+                               Visibility="{Binding IsOn, Converter={StaticResource B2V}}"/>
         <views:DetailsPanel x:Name="Details" Grid.Row="0" DataContext="{Binding Selection}"/>
-        <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"/>
+        <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"
+                       Visibility="{Binding DataContext.Temperature.IsClimate, ElementName=Root, Converter={x:Static views:TrueToCollapsedConverter.Instance}}"/>
+        <views:YearBar x:Name="YearBar" Grid.Row="1" DataContext="{Binding Temperature}"
+                       Visibility="{Binding IsClimate, Converter={StaticResource B2V}}"/>
     </Grid>
 </Window>

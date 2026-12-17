@@ -14,7 +14,7 @@ namespace EarthWatch3D.App.Layers;
 
 /// <summary>
 /// The Sun and Moon on the overlay canvas (<see cref="SunMoonOverlay"/>): an icon where each is in view, or an edge
-/// arrow pointing to it, kept clear of the Sun &amp; Moon card. (Moved from SceneController: the overlay half of
+/// arrow pointing to it, kept clear of the Sun &amp; Moon card and the Temperature card. (Moved from SceneController: the overlay half of
 /// UpdateSunMoon, CardBounds, and HideAll while minimized.)
 /// </summary>
 public sealed class SunMoonOverlayLayer : OverlayLayer
@@ -26,6 +26,8 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
     private readonly Canvas _canvas;
     private readonly FrameworkElement _card;
     private readonly SunMoonViewModel _sm;
+    private FrameworkElement? _temperatureCard;
+    private Rect _temperatureBounds = Rect.Empty;   // as last drawn around
 
     /// <param name="overlay">The canvas; the icons, arrows and labels are added to it now.</param>
     /// <param name="card">The Sun &amp; Moon card, which the edge arrows keep clear of. It and <paramref name="overlay"/> must share a parent.</param>
@@ -39,15 +41,40 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
         _card.SizeChanged += OnCardSizeChanged;   // collapsing the card changes the area the arrows avoid
     }
 
+    /// <summary>The labels are drawn over the bright temperature colors.</summary>
+    public bool OverTemperature
+    {
+        get => _overlay.OverTemperature;
+        set
+        {
+            if (_overlay.OverTemperature == value) return;
+            _overlay.OverTemperature = value;
+            Invalidate();   // the labels' width has changed
+        }
+    }
+
+    /// <summary>The Temperature card, which the edge arrows keep clear of too. It must share the canvas's parent.</summary>
+    public FrameworkElement? TemperatureCard
+    {
+        get => _temperatureCard;
+        set
+        {
+            if (_temperatureCard is not null) _temperatureCard.LayoutUpdated -= OnLayoutUpdated;
+            _temperatureCard = value;
+            if (value is not null) value.LayoutUpdated += OnLayoutUpdated;
+        }
+    }
+
     public override void Render(Canvas overlay, Projector projector)
     {
+        _temperatureBounds = BoundsOf(_temperatureCard);
         var sm = _sm;
         double fraction = sm.MoonIlluminatedPercent / 100.0;
         var sun = sm.SubSolar.ToUnitVector();
         var moon = sm.SubLunar.ToUnitVector();
         double moonR = sm.MoonDistanceKm / EarthBody.RadiusKm;
         _overlay.Update(projector, new Vector3D(sun.X, sun.Y, sun.Z),
-            new Point3D(moon.X * moonR, moon.Y * moonR, moon.Z * moonR), fraction, sm.MoonWaxing, CardBounds());
+            new Point3D(moon.X * moonR, moon.Y * moonR, moon.Z * moonR), fraction, sm.MoonWaxing, BoundsOf(_card), _temperatureBounds);
     }
 
     /// <summary>Hides every element (the window was minimized).</summary>
@@ -60,17 +87,24 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
     {
         _sm.PropertyChanged -= OnSunMoonChanged;
         _card.SizeChanged -= OnCardSizeChanged;
+        TemperatureCard = null;
     }
 
     private void OnSunMoonChanged(object? sender, PropertyChangedEventArgs e) => Invalidate();
     private void OnCardSizeChanged(object sender, SizeChangedEventArgs e) => Invalidate();
 
-    /// <summary>The card's rectangle in overlay coordinates, or Rect.Empty if it is not shown. Allocation-free.</summary>
-    private Rect CardBounds()
+    // The Temperature card comes and goes, and moves with the layer strip's width and the window's height.
+    private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (!_card.IsVisible || _card.ActualWidth <= 0 || _card.ActualHeight <= 0) return Rect.Empty;
+        if (BoundsOf(_temperatureCard) != _temperatureBounds) Invalidate();
+    }
+
+    /// <summary>A card's rectangle in overlay coordinates, or Rect.Empty if it is not shown. Allocation-free.</summary>
+    private Rect BoundsOf(FrameworkElement? card)
+    {
+        if (card is not { Visibility: Visibility.Visible, ActualWidth: > 0, ActualHeight: > 0 }) return Rect.Empty;
         // Both are children of the same grid, so the difference of their offsets in it is the card's offset in the overlay.
-        var o = VisualTreeHelper.GetOffset(_card) - VisualTreeHelper.GetOffset(_canvas);
-        return new Rect(o.X, o.Y, _card.ActualWidth, _card.ActualHeight);
+        var o = VisualTreeHelper.GetOffset(card) - VisualTreeHelper.GetOffset(_canvas);
+        return new Rect(o.X, o.Y, card.ActualWidth, card.ActualHeight);
     }
 }

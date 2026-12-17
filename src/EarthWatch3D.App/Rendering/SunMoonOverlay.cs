@@ -40,6 +40,21 @@ public sealed class SunMoonOverlay
         return new Point(width - Inset, Math.Min(keepOut.Bottom + 1, height - Inset));
     }
 
+    /// <summary>
+    /// The same for the Temperature card at the lower left: an arrow on the left edge moves up to just above it, one on the
+    /// bottom edge moves right to just past it.
+    /// </summary>
+    public static Point AvoidTemperatureCard(Point arrow, Rect card, double width, double height)
+    {
+        if (card.IsEmpty) return arrow;
+        var keepOut = card;
+        keepOut.Inflate(LabelWidth / 2 + ArrowSize / 2, LabelHeight / 2 + ArrowSize / 2);
+        if (!keepOut.Contains(arrow)) return arrow;
+        return arrow.X <= Inset + 0.5
+            ? new Point(arrow.X, Math.Max(keepOut.Top - 1, Inset))
+            : new Point(Math.Min(keepOut.Right + 1, width - Inset), arrow.Y);
+    }
+
     private sealed class Marker
     {
         public required FrameworkElement Icon;
@@ -53,6 +68,23 @@ public sealed class SunMoonOverlay
     private readonly Path _moonLit;
     private double _moonFraction = double.NaN;
     private bool _moonWaxing;
+    private bool _overTemperature;
+
+    /// <summary>The labels can lie over the bright temperature colors: each has a dark plate, as wide as its text.</summary>
+    public bool OverTemperature
+    {
+        get => _overTemperature;
+        set
+        {
+            if (_overTemperature == value) return;
+            _overTemperature = value;
+            foreach (var m in new[] { _sun, _moon })
+            {
+                LabelPlate.Set(m.Label, value);
+                m.Label.Width = value ? double.NaN : LabelWidth;   // the plate fills the label; Apply centers it either way
+            }
+        }
+    }
 
     public SunMoonOverlay(Canvas overlay)
     {
@@ -78,7 +110,8 @@ public sealed class SunMoonOverlay
     }
 
     /// <param name="card">The Sun &amp; Moon card in overlay coordinates (Rect.Empty if hidden); edge arrows keep clear of it.</param>
-    public void Update(Projector projector, Vector3D sunDirection, Point3D moonPosition, double moonFraction, bool waxing, Rect card)
+    /// <param name="temperatureCard">The Temperature card, likewise.</param>
+    public void Update(Projector projector, Vector3D sunDirection, Point3D moonPosition, double moonFraction, bool waxing, Rect card, Rect temperatureCard)
     {
         if (moonFraction != _moonFraction || waxing != _moonWaxing)
         {
@@ -87,12 +120,12 @@ public sealed class SunMoonOverlay
         }
         var moonFromEye = moonPosition - projector.Eye;
         Apply(_sun, DirectionIndicator.Place(sunDirection, projector, Inset),
-            DirectionIndicator.IsOccludedByEarth(projector.Eye, sunDirection), card, projector);
+            DirectionIndicator.IsOccludedByEarth(projector.Eye, sunDirection), card, temperatureCard, projector);
         Apply(_moon, DirectionIndicator.Place(moonFromEye, projector, Inset),
-            DirectionIndicator.IsOccludedByEarth(projector.Eye, moonFromEye), card, projector);
+            DirectionIndicator.IsOccludedByEarth(projector.Eye, moonFromEye), card, temperatureCard, projector);
     }
 
-    private static void Apply(Marker m, IndicatorPlacement p, bool occluded, Rect card, Projector projector)
+    private void Apply(Marker m, IndicatorPlacement p, bool occluded, Rect card, Rect temperatureCard, Projector projector)
     {
         if (!p.Visible)
         {
@@ -111,13 +144,14 @@ public sealed class SunMoonOverlay
             // The Earth is between the camera and the body: say so under the dimmed icon.
             SetLabelText(m, m.OccludedText);
             m.Label.Visibility = Visibility.Visible;
-            Canvas.SetLeft(m.Label, p.Position.X - LabelWidth / 2);
+            CenterLabel(m, p.Position.X);
             Canvas.SetTop(m.Label, p.Position.Y + IconSize / 2 + 2);
             return;
         }
         m.Icon.Visibility = Visibility.Collapsed;
         m.Arrow.Visibility = m.Label.Visibility = Visibility.Visible;
         var at = AvoidCard(p.Position, card, projector.Width, projector.Height);
+        at = AvoidTemperatureCard(at, temperatureCard, projector.Width, projector.Height);
         m.Rotation.Angle = p.AngleDeg;
         Canvas.SetLeft(m.Arrow, at.X);
         Canvas.SetTop(m.Arrow, at.Y);
@@ -125,8 +159,19 @@ public sealed class SunMoonOverlay
         // Distance along the inward direction that clears the chevron: half the label's extent along that direction.
         double rad = p.AngleDeg * Math.PI / 180;
         double inward = ArrowSize / 2 + 6 + Math.Abs(Math.Cos(rad)) * LabelWidth / 2 + Math.Abs(Math.Sin(rad)) * LabelHeight / 2;
-        Canvas.SetLeft(m.Label, at.X - Math.Cos(rad) * inward - LabelWidth / 2);
+        CenterLabel(m, at.X - Math.Cos(rad) * inward);
         Canvas.SetTop(m.Label, at.Y - Math.Sin(rad) * inward - LabelHeight / 2);
+    }
+
+    // After the label's text is set.
+    private void CenterLabel(Marker m, double x)
+    {
+        if (!_overTemperature) { Canvas.SetLeft(m.Label, x - LabelWidth / 2); return; }
+        m.Label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        // The plate reaches equally far on both sides of the text, so its middle is the text's.
+        var margin = m.Label.Margin;
+        double width = m.Label.DesiredSize.Width - margin.Left - margin.Right;
+        Canvas.SetLeft(m.Label, x - width / 2 - margin.Left);
     }
 
     private static void SetLabelText(Marker m, string text)

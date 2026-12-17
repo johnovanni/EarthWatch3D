@@ -14,8 +14,10 @@ namespace EarthWatch3D.App.Diagnostics;
 /// cache and settings; <c>--display-time &lt;ISO UTC&gt;</c> starts in replay at that time;
 /// <c>--look-at &lt;lat,lon&gt;</c> turns the camera to that point once the globe is shown;
 /// <c>--layers &lt;list&gt;</c> switches the named layers on for this run only, without saving (comma list of
-/// quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds; for example <c>--layers plates</c>; <c>boundaries</c>,
+/// quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds, temperature; for example <c>--layers plates</c>; <c>boundaries</c>,
 /// the name on the layer's button, is the same as <c>coastlines</c>).
+/// <c>--climate-year &lt;year&gt;</c> turns Temperature on in its Climate view at that year (1880 up to this year), for this run only
+/// and without saving; if the record has no map for the year, the nearest year it has is shown (and logged);
 /// <c>--dialog about|welcome</c> opens that dialog once the globe is shown; with <c>--snapshot</c> the picture is of the
 /// dialog alone (not the main window).
 /// <c>--snapshot-scenes &lt;json&gt; --snapshot-out &lt;dir&gt;</c> (with <c>--offline-samples</c>) takes one picture per scene in
@@ -27,10 +29,12 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
                                    string? OfflineSamplesDir = null, DateTime? DisplayTimeUtc = null,
                                    GeoPosition? LookAt = null, string? Error = null,
                                    IReadOnlyList<string>? Layers = null, string? Dialog = null, bool Bench = false,
-                                   string? SnapshotScenesFile = null, string? SnapshotOutDir = null)
+                                   string? SnapshotScenesFile = null, string? SnapshotOutDir = null, int? ClimateYear = null)
 {
     public const int DefaultDelayMs = 1500;
-    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "coastlines", "plates", "lightning", "clouds"];
+    /// <summary>The first year of NASA's record, and so of <c>--climate-year</c>.</summary>
+    public const int FirstClimateYear = 1880;
+    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "coastlines", "plates", "lightning", "clouds", "temperature"];
 
     /// <summary>
     /// Other names a layer is known by: the coastlines layer's button reads "Boundaries" (EW-002), while the saved setting
@@ -78,6 +82,7 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
         string? dialog = null;
         bool bench = false;
         string? scenesFile = null, scenesOut = null;
+        int? climateYear = null;
         var errors = new List<string>();
         for (int i = 0; i < args.Count; i++)
         {
@@ -129,6 +134,13 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
                 case "--snapshot-out":
                     if (Value(args, ref i, errors, "a folder for the pictures") is { } so) scenesOut = so;
                     break;
+                case "--climate-year":
+                    int thisYear = DateTime.UtcNow.Year;
+                    if (Value(args, ref i, errors, $"a year from {FirstClimateYear} to {thisYear}") is not { } y) break;
+                    if (int.TryParse(y, NumberStyles.None, CultureInfo.InvariantCulture, out int year) && year >= FirstClimateYear && year <= thisYear)
+                        climateYear = year;
+                    else errors.Add($"--climate-year: '{y}' is not a year from {FirstClimateYear} to {thisYear}, for example 2025.");
+                    break;
                 case "--layers":
                     if (Value(args, ref i, errors, "a comma list such as plates, from " + LayerNamesText) is not { } list) break;
                     var given = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -142,7 +154,7 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
         if ((scenesFile is null) != (scenesOut is null) && errors.Count == 0)
             errors.Add("--snapshot-scenes and --snapshot-out go together: give both, or neither.");
         return new LaunchOptions(snapshot, faceSun, delay, recompose, offline, displayTime, lookAt,
-                                 errors.Count == 0 ? null : string.Join(Environment.NewLine, errors), layers, dialog, bench, scenesFile, scenesOut);
+                                 errors.Count == 0 ? null : string.Join(Environment.NewLine, errors), layers, dialog, bench, scenesFile, scenesOut, climateYear);
     }
 
     private static string? Value(IReadOnlyList<string> args, ref int i, List<string> errors, string what)

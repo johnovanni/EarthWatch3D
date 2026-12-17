@@ -20,6 +20,7 @@ namespace EarthWatch3D.Tests;
 /// The political boundaries (Plan 2b): the app's rules and probes in data/, the bundled set they make, the "Borders" update
 /// feed, and the layer the user sees as "Boundaries" (EW-002).
 /// </summary>
+[Collection(ViewTests.Name)]
 public class BoundariesTests
 {
     private static readonly DateTime T0 = new(2026, 11, 22, 12, 0, 0, DateTimeKind.Utc);

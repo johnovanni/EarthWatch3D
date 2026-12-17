@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using AstroCore.Earth;
 using EarthWatch3D.Core.Lightning;
@@ -52,7 +54,16 @@ public sealed class LightningLayer
     ];
     public static readonly double[] BucketSizes = [4, 3.5, 3, 2.5];
 
+    /// <summary>
+    /// The width of the dark edge on each side of a flash, and of the light line around it (pixels), by bucket: the oldest
+    /// flashes' brown is too dark for the dark ends of the temperature scales.
+    /// </summary>
+    private static readonly (double Dark, double Light)[] Edges = [(1.5, 0), (1.5, 0), (1.5, 0), (1.5, 1)];
+    private static readonly Material?[] EdgedMaterials = new Material?[4];   // frozen, made when first needed
+
     private readonly PointsVisual3D[] _visuals = new PointsVisual3D[4];
+    private readonly Material[] _plainMaterials = new Material[4];
+    private bool _overTemperature;
     private bool _shown;
     private TimeSpan _builtWindow;
     private DateTime _builtAtUtc;
@@ -68,8 +79,73 @@ public sealed class LightningLayer
         for (int i = 0; i < _visuals.Length; i++)
         {
             _visuals[i] = new PointsVisual3D { Color = BucketColors[i], Size = BucketSizes[i] };
+            _plainMaterials[i] = ModelOf(_visuals[i]).Material;
             children.Add(_visuals[i]);
         }
+    }
+
+    /// <summary>
+    /// The flashes lie over the bright temperature colors, some of which are their own: each has a dark edge. It is part of
+    /// the same square (a picture of the mark instead of one color), so there are as many triangles as without it; a second,
+    /// larger set of dark points behind the flashes costs twice the work, and its squares cover their neighbors (docs/perf.md).
+    /// </summary>
+    public bool OverTemperature
+    {
+        get => _overTemperature;
+        set
+        {
+            if (_overTemperature == value) return;
+            _overTemperature = value;
+            for (int i = 0; i < _visuals.Length; i++)
+            {
+                _visuals[i].Size = value ? EdgedSize(i) : BucketSizes[i];
+                ModelOf(_visuals[i]).Material = value ? EdgedMaterials[i] ??= EdgedMaterial(i) : _plainMaterials[i];
+                PlacePicture(i);
+            }
+        }
+    }
+
+    private static double EdgedSize(int bucket) => BucketSizes[bucket] + 2 * (Edges[bucket].Dark + Edges[bucket].Light);
+
+    // PointsVisual3D draws all its points as one mesh, a square of 4 corners for each.
+    private static GeometryModel3D ModelOf(PointsVisual3D v) => (GeometryModel3D)v.Content;
+
+    // Each square shows the whole picture. The corners of a square come row by row; the picture is the same from all sides.
+    private void PlacePicture(int bucket)
+    {
+        var mesh = (MeshGeometry3D)ModelOf(_visuals[bucket]).Geometry;
+        if (!_overTemperature) { mesh.ClearValue(MeshGeometry3D.TextureCoordinatesProperty); return; }
+        int count = _visuals[bucket].Points.Count * 4;
+        if (mesh.TextureCoordinates is { } have && have.Count == count) return;
+        var corners = new PointCollection(count);
+        for (int n = 0; n < count; n += 4)
+        {
+            corners.Add(new Point(0, 0)); corners.Add(new Point(1, 0));
+            corners.Add(new Point(0, 1)); corners.Add(new Point(1, 1));
+        }
+        corners.Freeze();
+        mesh.TextureCoordinates = corners;
+    }
+
+    // Two picture elements to a pixel: the sizes are whole and half pixels.
+    private static Material EdgedMaterial(int bucket)
+    {
+        int size = (int)Math.Round(EdgedSize(bucket) * 2), light = (int)(Edges[bucket].Light * 2), dark = light + (int)(Edges[bucket].Dark * 2);
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int fromSide = Math.Min(Math.Min(x, y), Math.Min(size - 1 - x, size - 1 - y));
+                var c = fromSide < light ? MarkEdge.Light : fromSide < dark ? MarkEdge.Dark : BucketColors[bucket];
+                int p = (y * size + x) * 4;
+                (pixels[p], pixels[p + 1], pixels[p + 2], pixels[p + 3]) = (c.B, c.G, c.R, 255);
+            }
+        var picture = BitmapSource.Create(size, size, 96, 96, PixelFormats.Bgra32, null, pixels, size * 4);
+        var brush = new ImageBrush(picture);
+        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.NearestNeighbor);   // smoothed, the thin edge would be gray
+        var material = new DiffuseMaterial(brush);   // the scene's light is white, so the colors are exact
+        material.Freeze();
+        return material;
     }
 
     /// <summary>Flashes currently drawn (at most <see cref="MaxDrawnFlashes"/>).</summary>
@@ -102,7 +178,7 @@ public sealed class LightningLayer
 
         if (!show || window <= TimeSpan.Zero)
         {
-            if (PointCount > 0) foreach (var v in _visuals) v.Points = new Point3DCollection();
+            if (PointCount > 0) for (int i = 0; i < _visuals.Length; i++) SetPoints(i, new Point3DCollection());
             PointCount = 0;
             FlashCountInWindow = 0;
             return;
@@ -121,9 +197,15 @@ public sealed class LightningLayer
             buckets[Bucket(age, window)].Add(new Point3D(u.X * PointRadius, u.Y * PointRadius, u.Z * PointRadius));
             count++;
         }
-        for (int i = 0; i < buckets.Length; i++) _visuals[i].Points = buckets[i];
+        for (int i = 0; i < buckets.Length; i++) SetPoints(i, buckets[i]);
         PointCount = count;
         FlashCountInWindow = flashes.Count;
+    }
+
+    private void SetPoints(int bucket, Point3DCollection points)
+    {
+        _visuals[bucket].Points = points;
+        PlacePicture(bucket);
     }
 
     /// <summary>

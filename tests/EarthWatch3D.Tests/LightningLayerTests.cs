@@ -9,6 +9,7 @@ using HelixToolkit.Wpf;
 
 namespace EarthWatch3D.Tests;
 
+[Collection(ViewTests.Name)]
 public class LightningLayerTests
 {
     private static readonly DateTime Now = new(2026, 11, 12, 12, 0, 0, DateTimeKind.Utc);

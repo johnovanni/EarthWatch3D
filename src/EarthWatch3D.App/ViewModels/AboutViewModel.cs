@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -16,18 +17,34 @@ public sealed partial class AboutViewModel : ObservableObject
 {
     public const string NoticesFileName = "THIRD-PARTY-NOTICES.txt";
 
-    private readonly ILinkOpener _opener;
+    public const string GistempUrl = "https://data.giss.nasa.gov/gistemp/";
 
-    public AboutViewModel(ILinkOpener opener, string dataFolder, bool mtgAvailable = LightningLayer.MtgAvailable)
+    private readonly ILinkOpener _opener;
+    private readonly bool _mtgAvailable;
+
+    /// <param name="climateDownloadedUtc">
+    /// When the saved climate record was downloaded, or null if none is saved. It reads a file, so it is called once, on a pool
+    /// thread, and the NASA credit says "accessed" with that date once it has answered (the window does not wait for it).
+    /// Null itself (or a failure) leaves the date out.
+    /// </param>
+    public AboutViewModel(ILinkOpener opener, string dataFolder, bool mtgAvailable = LightningLayer.MtgAvailable,
+                          Func<DateTime?>? climateDownloadedUtc = null)
     {
         _opener = opener ?? throw new ArgumentNullException(nameof(opener));
         DataFolder = dataFolder;
-        Credits = BuildCredits(mtgAvailable);
+        _mtgAvailable = mtgAvailable;
+        _credits = BuildCredits(mtgAvailable, null);
+        ClimateDateLoaded = climateDownloadedUtc is null ? Task.CompletedTask : LoadClimateDateAsync(climateDownloadedUtc);
     }
 
     public string Version { get; } = "Version " + AppInfo.Version;
 
-    public IReadOnlyList<Credit> Credits { get; }
+    /// <summary>The data credits. Replaced (and announced) once the date of the saved NASA download is known.</summary>
+    public IReadOnlyList<Credit> Credits { get => _credits; private set => SetProperty(ref _credits, value); }
+    private IReadOnlyList<Credit> _credits;
+
+    /// <summary>Completes when the date of the saved NASA download has been read and the credits show it (or it is known to be none).</summary>
+    internal Task ClimateDateLoaded { get; }
 
     public IReadOnlyList<Credit> Licences { get; } =
     [
@@ -69,7 +86,42 @@ public sealed partial class AboutViewModel : ObservableObject
         }
     }
 
-    private static IReadOnlyList<Credit> BuildCredits(bool mtgAvailable)
+    private Task LoadClimateDateAsync(Func<DateTime?> read)
+    {
+        // Back on the thread that made the window, so the list changes where the window can see it.
+        var context = SynchronizationContext.Current;
+        var done = new TaskCompletionSource();
+        void Show(DateTime? when)
+        {
+            try { if (when is not null) Credits = BuildCredits(_mtgAvailable, when); }
+            finally { done.TrySetResult(); }
+        }
+        _ = Task.Run(() =>
+        {
+            DateTime? when = null;
+            try { when = read(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { }   // no date, no "accessed"
+            if (context is null) Show(when);
+            else context.Post(_ => Show(when), null);
+        });
+        return done.Task;
+    }
+
+    /// <summary>
+    /// NASA's own wording for citing GISTEMP: the team's year is the year of the download, and "accessed" is that date. With no
+    /// saved download there is neither a date nor a download year, so it is this year's and the date is left out.
+    /// </summary>
+    internal static string GistempCitation(DateTime? downloadedUtc, int thisYear)
+    {
+        var accessed = downloadedUtc is { } d
+            ? $"Dataset accessed {d.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} at "
+            : "";
+        var year = downloadedUtc?.ToUniversalTime().Year ?? thisYear;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"GISTEMP Team, {year}: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies. {accessed}{GistempUrl}.");
+    }
+
+    private static IReadOnlyList<Credit> BuildCredits(bool mtgAvailable, DateTime? climateDownloadedUtc)
     {
         var list = new List<Credit>
         {
@@ -85,6 +137,10 @@ public sealed partial class AboutViewModel : ObservableObject
         list.AddRange(
         [
             new("NASA GIBS", "Clouds: VIIRS NOAA-21 true colour, NASA Global Imagery Browse Services", "https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api"),
+            new("NOAA GFS", "Air temperature: NOAA/NCEP Global Forecast System (GFS)", "https://registry.opendata.aws/noaa-gfs-bdp-pds/"),
+            new("NASA GISTEMP", GistempCitation(climateDownloadedUtc, DateTime.UtcNow.Year), GistempUrl),
+            new("GISTEMP uncertainty", "Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179",
+                "https://doi.org/10.1029/2023JD040179"),
             new("NASA Blue Marble", "Globe imagery: NASA Earth Observatory, Blue Marble Next Generation (R. Stöckli, 2004)", "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/"),
             new("Natural Earth", "Coastlines and borders (public domain)", "https://www.naturalearthdata.com/"),
             new("Plate boundaries", "Peter Bird (2003), PB2002; GIS conversion by Hugo Ahlenius, Nordpil. ODC-By 1.0", "https://github.com/fraxen/tectonicplates"),

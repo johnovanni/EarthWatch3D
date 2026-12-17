@@ -69,6 +69,18 @@ public sealed class EventsSceneLayer : SceneLayer, IPickable
     /// <summary>Diagnostics only (--snapshot-scenes): when set, the pulsing rings are drawn at this fixed time instead of the running stopwatch.</summary>
     public TimeSpan? FrozenRingTime { get; set; }
 
+    /// <summary>The events are drawn over the bright temperature colors: they have a dark edge.</summary>
+    public bool OverTemperature
+    {
+        get => _scene.OverTemperature;
+        set
+        {
+            if (_scene.OverTemperature == value) return;
+            _scene.OverTemperature = value;
+            Invalidate();
+        }
+    }
+
     /// <summary>The visible events as last worked out.</summary>
     public VisibleEvents Visible => _visible;
 

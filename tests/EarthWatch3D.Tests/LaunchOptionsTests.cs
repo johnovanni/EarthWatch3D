@@ -170,6 +170,7 @@ public class LaunchOptionsOfflineTests
         Assert.Equal(["plates", "coastlines"], o.Layers);
         Assert.Equal(["lightning"], LaunchOptions.Parse(["--layers", "Lightning"]).Layers);
         Assert.Equal(["clouds"], LaunchOptions.Parse(["--layers", "clouds"]).Layers);
+        Assert.Equal(["temperature", "coastlines"], LaunchOptions.Parse(["--layers", "temperature,coastlines"]).Layers);
         Assert.Equal(["coastlines"], LaunchOptions.Parse(["--layers", "boundaries"]).Layers);   // the button's name (EW-002)
         Assert.Null(LaunchOptions.Parse([]).Layers);
     }
@@ -180,6 +181,47 @@ public class LaunchOptionsOfflineTests
         var error = LaunchOptions.Parse(["--layers", "plates,mystery"]).Error;
         Assert.Contains("--layers", error);
         Assert.Contains("boundaries", error);   // the help names the alias too
+    }
+
+    [Fact]
+    public void ParsesClimateYear()
+    {
+        var o = LaunchOptions.Parse(["--climate-year", "1880"]);
+        Assert.Null(o.Error);
+        Assert.Equal(1880, o.ClimateYear);
+        Assert.Equal(DateTime.UtcNow.Year, LaunchOptions.Parse(["--climate-year", DateTime.UtcNow.Year.ToString()]).ClimateYear);
+        Assert.Null(LaunchOptions.Parse([]).ClimateYear);
+        Assert.Null(LaunchOptions.Parse(["--layers", "temperature"]).ClimateYear);
+        // Like --layers it changes what is shown for this run, and nothing else: not a snapshot, not a run that must avoid dialogs.
+        Assert.False(o.Any);
+        Assert.False(o.IsDiagnosticRun);
+        Assert.Equal(["plates"], LaunchOptions.Parse(["--climate-year", "1950", "--layers", "plates"]).Layers);
+    }
+
+    [Theory]
+    [InlineData("1879")]
+    [InlineData("0")]
+    [InlineData("-5")]
+    [InlineData("soon")]
+    [InlineData("2025.5")]
+    [InlineData("")]
+    public void ABadClimateYearIsReportedLikeOtherBadOptions(string value)
+    {
+        var o = LaunchOptions.Parse(["--climate-year", value]);
+        Assert.Null(o.ClimateYear);
+        Assert.Contains("--climate-year", o.Error);
+        Assert.Contains("1880", o.Error);
+    }
+
+    [Fact]
+    public void AClimateYearAfterThisYearIsReportedAndSoIsAMissingValue()
+    {
+        var o = LaunchOptions.Parse(["--climate-year", (DateTime.UtcNow.Year + 1).ToString()]);
+        Assert.Null(o.ClimateYear);
+        Assert.Contains("--climate-year", o.Error);
+        Assert.Contains(DateTime.UtcNow.Year.ToString(), o.Error);
+        Assert.Contains("--climate-year needs a value", LaunchOptions.Parse(["--climate-year"]).Error);
+        Assert.Contains("--climate-year needs a value", LaunchOptions.Parse(["--climate-year", "--layers", "plates"]).Error);
     }
 
     [Theory]

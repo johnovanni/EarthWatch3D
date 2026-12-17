@@ -19,6 +19,9 @@ public static class QuakeStyle
 
     public const int BucketCount = 4;
 
+    /// <summary>The smallest disc's radius on screen, in pixels.</summary>
+    public const double MinRadiusPx = 3;
+
     /// <summary>Disc radius in Earth radii: 0.004 at M2.5, ×1.5 per magnitude, clamped to [0.0015, 0.05].</summary>
     public static double RadiusEarthRadii(double mag) => Math.Clamp(0.004 * Math.Pow(1.5, mag - 2.5), 0.0015, 0.05);
 
@@ -38,7 +41,7 @@ public static class QuakeStyle
     /// stays at least that big on screen. <paramref name="fovHorizontalDeg"/> is WPF's horizontal field of view.
     /// </summary>
     public static double MinRadiusForView(double cameraDistance, double fovHorizontalDeg, double viewportWidthPx) =>
-        3 * 2 * Math.Max(0, cameraDistance - 1) * Math.Tan(fovHorizontalDeg * Math.PI / 360) / Math.Max(1, viewportWidthPx);
+        MinRadiusPx * 2 * Math.Max(0, cameraDistance - 1) * Math.Tan(fovHorizontalDeg * Math.PI / 360) / Math.Max(1, viewportWidthPx);
 
     /// <summary>"M6.1" for magnitude 5 and up, otherwise null.</summary>
     public static string? Label(double mag) =>

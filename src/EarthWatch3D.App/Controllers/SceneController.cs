@@ -7,10 +7,12 @@ using AstroCore.Astronomy;
 using AstroCore.Earth;
 using EarthWatch3D.App.Layers;
 using EarthWatch3D.App.ViewModels;
+using EarthWatch3D.Core;
 using EarthWatch3D.Core.Events;
 using EarthWatch3D.Core.Feeds.Nws;
 using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Lightning;
+using EarthWatch3D.Core.Temperature;
 using GlobeCore.Earth;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Imaging;
@@ -27,9 +29,11 @@ namespace EarthWatch3D.App.Controllers;
 /// <summary>
 /// Owns the 3D scene. Once the globe image is loaded it builds GlobeCore's <see cref="LayerHost"/> (the globe image,
 /// recomposed every minute so the day/night line moves; hover and click picking) with EarthWatch3D's layers: clouds,
-/// areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
-/// arrows on the overlay. It wires the view model to the host and the layers, and keeps the camera rules, input and
-/// animation, and the window and power events.
+/// temperature, areas and lines in the image; events, lightning and the Sun/Moon markers in the scene; event labels and the Sun/Moon
+/// arrows on the overlay. While Temperature is on, marks and labels are drawn so that they show on its bright colors; while its
+/// Climate view is open, only the year's map and the lines are drawn. It
+/// wires the view model to the host and the layers, and keeps the camera rules, input and animation, and the window and
+/// power events.
 /// </summary>
 public sealed class SceneController
 {
@@ -64,9 +68,12 @@ public sealed class SceneController
     private LayerHost? _host;
     private LinesImageLayer? _lines;
     private CloudsImageLayer? _clouds;
+    private TemperatureLayer? _temperature;
     private AreasImageLayer? _areas;
+    private IImageLayer? _readingOf;   // the temperature image the open hover tip was last checked against
     private CloudImage? _cloudImage;   // the newest daily image received, kept until the clouds layer exists
     private bool _closed, _adjustingCamera;
+    private bool _inClimate;   // the view the layers are set for
 
     /// <param name="overlay">The canvas over the viewport for the Sun/Moon icons and edge arrows and the event labels.</param>
     /// <param name="card">The Sun &amp; Moon card, which the edge arrows keep clear of. It and <paramref name="overlay"/> must share a parent.</param>
@@ -101,11 +108,14 @@ public sealed class SceneController
         _window = window ?? throw new ArgumentNullException(nameof(window));
 
         _animator = new CameraAnimator(() => Camera);
+        Hover = new HoverState(() => Mouse.GetPosition(_viewport), () => _host is { HoverTip.IsOpen: true }, () => _host?.HoverTip.IsOpen = false);
         _arrows = new SunMoonOverlayLayer(overlay, card, vm.SunMoon);
         _markers = new SunMoonSceneLayer(vm.SunMoon);
         _events = new EventsSceneLayer(viewport, vm, store, zones, () => _areas?.Request(), window.Dispatcher);
         _lightning = new LightningSceneLayer(lightning, vm, window.Dispatcher);
         _labels = new EventLabelsOverlayLayer(_events, overlay);
+        SetOverTemperature(vm.Temperature.IsOn);
+        SwitchView();   // the layers start shown, as in Now
 
         _window.Loaded += OnLoaded;
         _window.Closed += OnClosed;
@@ -118,6 +128,7 @@ public sealed class SceneController
         _vm.SunMoon.FaceRequested += OnFaceRequested;
         _vm.Layers.PropertyChanged += OnDisplaySettingChanged;
         _vm.Display.PropertyChanged += OnDisplaySettingChanged;
+        _vm.Temperature.PropertyChanged += OnDisplaySettingChanged;
         SystemEvents.PowerModeChanged += OnPowerModeChanged;   // static event: unsubscribed in OnClosed
     }
 
@@ -135,6 +146,15 @@ public sealed class SceneController
     /// </summary>
     public IList<UIElement> HoverBlockers { get; } = [];
 
+    /// <summary>The Temperature card: the Sun's and Moon's edge arrows keep clear of it, as of the Sun &amp; Moon card. It must share the overlay's parent.</summary>
+    public FrameworkElement? TemperatureCard { get => _arrows.TemperatureCard; set => _arrows.TemperatureCard = value; }
+
+    /// <summary>The mouse's place in the viewport, and the host's hover tip.</summary>
+    internal sealed record HoverState(Func<Point> Pointer, Func<bool> IsOpen, Action Close);
+
+    /// <summary>Replaced by the tests, which have no mouse, and no window, without which WPF closes a tip at once.</summary>
+    internal HoverState Hover { get; set; }
+
     /// <summary>The layer host, with every layer added, once the globe image has loaded (null before).</summary>
     internal LayerHost? Host => _host;
 
@@ -147,6 +167,9 @@ public sealed class SceneController
     /// <summary>The viewport's camera, or null if something replaced it with a non-perspective camera.</summary>
     internal PerspectiveCamera? Camera => _viewport.Camera as PerspectiveCamera;
     internal HelixViewport3D Viewport => _viewport;
+
+    /// <summary>The temperature map for the display time, or the climate record, is on its way (the diagnostics wait for it).</summary>
+    internal bool IsTemperatureLoading => _vm.Temperature.IsLoading || _vm.Temperature.IsClimateLoading;
 
     // ---------------------------------------------------------------- globe image and layers
 
@@ -176,7 +199,7 @@ public sealed class SceneController
         {
             _log.Error("Globe load failed", ex);
             _firstCompose.TrySetException(ex);
-            if (!_closed) MessageBox.Show(_window, ex.Message, "EarthWatch3D", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (!_closed) MessageBox.Show(_window, ex.Message, AppInfo.DisplayName, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -193,26 +216,34 @@ public sealed class SceneController
         // Areas layer below and the first frame see them (the Areas layer does not exist yet, so it is not asked here).
         _events.EvaluateIfDue();
         var layers = _vm.Layers;
-        _clouds = new CloudsImageLayer(baseImage, layers, _sta, _log, () => _closed) { IsVisible = layers.ShowClouds };
+        _clouds = new CloudsImageLayer(baseImage, layers, _sta, _log, () => _closed) { IsVisible = CloudsShown };
+        _temperature = new TemperatureLayer(baseImage.Width, baseImage.Height) { IsVisible = _vm.Temperature.IsOn };
+        DrawTemperatureMap(_temperature);   // one may have arrived while the base was loading
         _areas = new AreasImageLayer(baseImage.Width, baseImage.Height, () => _events.Visible, () => _vm.CurrentFilter,
-                                     Zones, _sta, _log, () => _closed, _window.Dispatcher);
-        _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed);
+                                     Zones, _sta, _log, () => _closed, _window.Dispatcher) { IsVisible = !_vm.Temperature.IsClimate };
+        _lines = new LinesImageLayer(coastAndBorders, borders, layers.ShowCoastlines, layers.ShowPlates, _sta, _log, () => _closed)
+        {
+            DarkLines = _vm.Temperature.IsOn,
+        };
         var host = _host = new LayerHost(_viewport, _overlayCanvas, EarthBody.Instance, baseImage, _log);
         // The hover tip keeps the host's default style: the cards' dark tooltip (GlobeCore.Wpf CardStyles.xaml).
         host.HoverBlockers.Add(_card);
         foreach (var b in HoverBlockers) host.HoverBlockers.Add(b);
         // Scene layers are added in draw order (WPF draws 3D children in order): globe, events, lightning, markers.
-        foreach (var layer in new GlobeLayer[] { _clouds, _areas, _lines, _events, _lightning, _markers, _labels, _arrows })
+        foreach (var layer in new GlobeLayer[] { _clouds, _temperature, _areas, _lines, _events, _lightning, _markers, _labels, _arrows })
             host.Add(layer);
         host.FirstComposeDisplayed += OnFirstComposeDisplayed;
         host.WhenFirstComposeDisplayed.ContinueWith(t => _firstCompose.TrySetException(t.Exception!.InnerExceptions),
             CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         host.CameraPoseChanged += OnCameraPoseChanged;
+        host.Composed += OnComposed;
         host.Selected += OnSelected;
         host.SelectionCleared += OnSelectionCleared;
         // The light for each compose's time: the sub-solar point and the night settings, read as that compose starts.
-        var display = _vm.Display;
-        host.IlluminationAt = utc => new IlluminationState(SubPoints.SubSolarPoint(utc), display.NightStrength, display.ShowTerminator);
+        // Temperature's colors must match their legend day and night, so while it is on nothing is shaded.
+        var (display, temperature) = (_vm.Display, _vm.Temperature);
+        host.IlluminationAt = utc => new IlluminationState(SubPoints.SubSolarPoint(utc),
+            temperature.IsOn ? 0 : display.NightStrength, !temperature.IsOn && display.ShowTerminator);
         host.DisplayTimeUtc = _vm.DisplayTimeUtc;
         var first = host.RecomposeNowAsync();
         _areas.Request();   // composes again once the Areas layer exists
@@ -262,14 +293,87 @@ public sealed class SceneController
     // The host composes once the time has moved on by a minute (throttled; on restore if minimized).
     private void OnDisplayTimeChanged(object? sender, EventArgs e) => _host?.DisplayTimeUtc = _vm.DisplayTimeUtc;
 
+    // White clouds would look like a temperature.
+    private bool CloudsShown => _vm.Layers.ShowClouds && !_vm.Temperature.IsOn;
+
+    private void DrawTemperatureMap(TemperatureLayer layer, bool compose = true)
+    {
+        if (_vm.Temperature.IsClimate)
+        {
+            // As squares: the 2° map must not promise detail it does not have.
+            if (_vm.Temperature.ShownYear is { } year)
+                layer.Show(year.Map, ColorScale.Climate, smooth: false, (value, place) => TemperatureViewModel.ClimateReading(value, year, place), compose);
+            else layer.Clear(compose);
+        }
+        else if (_vm.Temperature.Map is { } map) layer.Show(map.Grid, ColorScale.Now, smooth: true, TemperatureViewModel.NowReading, compose);
+        else layer.Clear(compose);
+    }
+
+    // Between Now and Climate the map and the alert areas change together. The host may compose as soon as a layer is shown or
+    // hidden, so the map is put in place first, without a compose of its own: no image then mixes the two views.
+    private void SwitchView()
+    {
+        if (_inClimate == _vm.Temperature.IsClimate) return;
+        _inClimate = !_inClimate;
+        if (_temperature is not null) DrawTemperatureMap(_temperature, compose: false);
+        ShowLiveLayers(!_inClimate);
+        _host?.RecomposeIfStale();   // now, if the host put off what showing or hiding the areas asked for
+        RefreshHoverTip();           // it may be an event's
+    }
+
+    // Today's events, lightning, Sun and Moon do not belong on the map of another year. Hidden layers cannot be picked, and the
+    // events are worked out again on the first frame after they are shown; what the user has switched on or off is not touched.
+    private void ShowLiveLayers(bool show)
+    {
+        _events.IsVisible = _labels.IsVisible = _lightning.IsVisible = _markers.IsVisible = _arrows.IsVisible = show;
+        _areas?.IsVisible = show;
+    }
+
+    private void SetOverTemperature(bool on) =>
+        _events.OverTemperature = _lightning.OverTemperature = _labels.OverTemperature = _arrows.OverTemperature = on;
+
+    // ---------------------------------------------------------------- the reading under a resting pointer
+
+    // WPF raises no MouseMove for a mouse at rest, and the host sets the hover tip only then. So when another temperature
+    // map, or none, has come onto the globe, the open tip is worked out again: at this moment, not when the map is set,
+    // because composing takes about 0.1 s and the number must be that of the colors that are seen.
+    private void OnComposed(object? sender, EventArgs e)
+    {
+        var displayed = _temperature?.Displayed;
+        if (ReferenceEquals(displayed, _readingOf)) return;
+        _readingOf = displayed;
+        RefreshHoverTip();
+    }
+
+    private void RefreshHoverTip()
+    {
+        if (_host is not { } host || !Hover.IsOpen()) return;   // open only while the mouse is over the globe
+        string? text = host.Pick(Hover.Pointer(), hover: true)?.Tooltip;
+        if (string.IsNullOrEmpty(text)) Hover.Close();
+        else if (!Equals(host.HoverTip.Content, text)) host.HoverTip.Content = text;
+    }
+
     private void OnDisplaySettingChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_host is null || _lines is null || _clouds is null) return;   // the layers read the settings when they are made
+        if (e.PropertyName == nameof(TemperatureViewModel.IsOn)) SetOverTemperature(_vm.Temperature.IsOn);   // layers made with the controller
+        if (e.PropertyName == nameof(TemperatureViewModel.IsClimate)) SwitchView();
+        if (_host is null || _lines is null || _clouds is null || _temperature is null) return;   // the layers read the settings when they are made
         switch (e.PropertyName)
         {
             case nameof(LayersViewModel.ShowCoastlines): _lines.ShowCoastlines = _vm.Layers.ShowCoastlines; break;
             case nameof(LayersViewModel.ShowPlates): _lines.ShowPlates = _vm.Layers.ShowPlates; break;
-            case nameof(LayersViewModel.ShowClouds): _clouds.IsVisible = _vm.Layers.ShowClouds; break;
+            case nameof(LayersViewModel.ShowClouds): _clouds.IsVisible = CloudsShown; break;
+            case nameof(TemperatureViewModel.IsOn):
+                _temperature.IsVisible = _vm.Temperature.IsOn;
+                _lines.DarkLines = _vm.Temperature.IsOn;
+                _clouds.IsVisible = CloudsShown;
+                // The first of these may have started a compose that misses the others: follow it at once, not 250 ms later.
+                _ = _host.RecomposeNowAsync();
+                break;
+            case nameof(TemperatureViewModel.Map) when !_vm.Temperature.IsClimate:
+            case nameof(TemperatureViewModel.ShownYear) when _vm.Temperature.IsClimate:
+                DrawTemperatureMap(_temperature);
+                break;
             case nameof(DisplayOptionsViewModel.NightStrength) or nameof(DisplayOptionsViewModel.ShowTerminator):
                 _host.RequestRecompose();   // throttled: the night-shade slider changes it many times a second
                 break;
@@ -328,6 +432,8 @@ public sealed class SceneController
     private void OnCameraPoseChanged(object? sender, EventArgs e)
     {
         if (Camera is { } camera) NoteSubPoint(camera);
+        // The wheel, Home and the like turn another place under a resting pointer.
+        if (_readingOf is not null) RefreshHoverTip();
     }
 
     /// <summary>Turns the camera at once (no animation) to look straight down on <paramref name="p"/>, keeping its distance.</summary>
@@ -434,6 +540,7 @@ public sealed class SceneController
         _vm.SunMoon.FaceRequested -= OnFaceRequested;
         _vm.Layers.PropertyChanged -= OnDisplaySettingChanged;
         _vm.Display.PropertyChanged -= OnDisplaySettingChanged;
+        _vm.Temperature.PropertyChanged -= OnDisplaySettingChanged;
         if (_watchedBoundaries is { } boundaries) boundaries.Changed -= OnBoundariesChanged;
         _arrows.Close(); _markers.Close(); _events.Close(); _lightning.Close(); _areas?.Close();
         // Before the rasterizer: a cancelled build is then seen as "closed", not logged as an error. A disposed host

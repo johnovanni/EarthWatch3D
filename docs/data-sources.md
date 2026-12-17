@@ -20,6 +20,8 @@ Summary:
 | PureHDF | verified | 2.2.0 reads the real file with no extra filter package. |
 | EUMETSAT MTG LI | verified (2026-11-13) | 10 min products (zip, ~300 KB), public ~37 s after the period ends. Free Core data, no licence. |
 | GIBS clouds | verified | No global geostationary IR layer exists. Chosen: daily VIIRS NOAA-21 true colour. |
+| NOAA GFS temperature | verified (2026-12-15) | 0.25° model, hourly. One record of about 0.88 MB by byte range; the full file is over 500 MB. |
+| NASA GISTEMP v4 | verified (2026-12-15) | Monthly 2° maps since 1880 (NetCDF classic, 26 MB gzipped) and a 13 KB table of global means. Both have ETags. |
 | Static assets | verified | NASA Blue Marble URL in the brief is dead. Replacement URL below. |
 
 ---
@@ -343,6 +345,69 @@ with values matching h5py (throwaway console project outside the repo).
   - Summed `STEPLENGTH` by kind: convergent 91,921 km, divergent 94,806 km, transform 74,068 km. The committed asset (merged, simplified) measures within 0.3% of these.
   - Licence: Open Data Commons Attribution 1.0. Credit: Peter Bird (2003), An updated digital model of plate boundaries, G³ 4(3):1027; GIS data by Hugo Ahlenius, Nordpil.
   - `tools/prepare-assets.ps1` merges steps of one `PLATEBOUND` and kind into polylines when a step starts within 0.001 deg of the last point, cuts any jump across the date line, rounds to 3 decimals and simplifies at 0.01 deg: 1,586 polylines, 284 KB (`plate_boundaries.geojson`).
+
+## 11. NOAA GFS air temperature (Temperature layer, Now)
+
+Checked 2026-12-15. A weather model, not thermometer readings: the app says so on the card.
+
+- Archive (public S3 bucket, no key; described at `https://registry.opendata.aws/noaa-gfs-bdp-pds/`):
+  `https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.YYYYMMDD/HH/atmos/gfs.tHHz.pgrb2.0p25.fFFF`, where `HH` is the run (00, 06,
+  12 or 18 UTC) and `FFF` the hours after it. The same name with `.idx` is a text index (about 40 KB) with each record's
+  first byte: `number:offset:d=YYYYMMDDHH:TMP:2 m above ground:7 hour fcst:`.
+- The app reads the index, then only the `TMP:2 m above ground` record with a `Range` request: about 0.88 MB an hour, about
+  22 MB a day with the indexes while the layer is on and live (a whole uncached week of replay: about 150 MB). A server that answers with the whole file is refused.
+- Posting: the hour-6 file of the runs checked appeared 3 h 33 min to 3 h 50 min after the run started, so the map for now is a
+  forecast usually 4 to 10 hours ahead. The app uses the newest posted run that started at or before the hour, at most 12
+  hours before it; a file not posted yet is a 404, and the run before it is tried.
+- Which hour: the whole hour nearest the time bar (half past rounds up), and while a replay plays the hours it
+  covers in the next 10 seconds (10 at 3600x, at least 3). The feed runs at
+  once when the layer is turned on or that hour changes, otherwise once a minute, and asks for nothing that is already saved.
+- Kept in `cache\temperature` as `gfs_yyyyMMddHH.grib2` (the record as downloaded) for 7 days and 1 hour: about 150 MB when full.
+  Older ones are deleted once an hour, also while the layer is off.
+- Nothing is downloaded while the layer is off or the daily download limit is reached. All bytes count toward the limit.
+- Format: GRIB2, 1440 x 721 points from 90°N 0°E running east then south, in kelvin, data template 5.3. Anything else is
+  refused as a changed format, and a map with any value outside -110 to +75 °C as damaged.
+- Sample: `tests/Samples/gfs_t2m.grib2`, the record valid 2026-12-15 19:00 UTC (12 UTC run, hour 7). Offline runs have this hour
+  only.
+
+## 12. NASA GISTEMP v4 (Temperature layer, Climate)
+
+Checked 2026-12-15, also by the live test (`TemperatureLiveTests`, `Category=Network`) against the real servers.
+
+- Map file: `https://data.giss.nasa.gov/pub/gistemp/gistemp1200_GHCNv4_ERSSTv5.nc.gz`, land and ocean, 25.9 MB gzipped (the
+  live test counted 25,904,760 bytes), 57 MB unpacked. NetCDF classic (`CDF\x01`, which PureHDF cannot read, so the app has its
+  own small reader). `tempanomaly` is int16 (time 1763, lat 90, lon 180), scale 0.01 K, fill 32767, latitudes −89 to 89 and
+  longitudes −179 to 179 (cell centers), monthly from January 1880 to November 2026.
+- Table of global means, used for the card's average and the graph (not worked out from our map):
+  `https://data.giss.nasa.gov/gistemp/tabledata_v4/GLB.Ts+dSST.csv`, 13 KB.
+- What it is: air temperature over land and sea ice (GHCN v4) and the temperature of the water's surface over open sea (ERSST
+  v5), each as its difference from the 1951–1980 average. The two differences behave much alike, which is why NASA joins
+  them. Late reports and corrections change earlier months, so NASA may revise recent ones. See
+  https://data.giss.nasa.gov/gistemp/faq/.
+- A square's yearly value is the mean of its months and needs at least 9 of 12 (otherwise gray). The year in progress is the
+  mean of the months so far and needs at least three quarters of them; it is always labeled ("2026 so far (Jan–Nov)").
+  Live check: our 2025 map averages +1.199 °C over the globe (cosine-of-latitude weights), NASA's table says +1.190 °C
+  (the test allows 0.02 °C).
+- Checking: the app asks at most once every 24 hours (counted from the last check that got an answer), the table first, in
+  full, then, if the table can be read, the map with its saved ETag. Only a changed map file downloads again; if only the
+  table changed, the saved maps stay and the means are updated. Nothing new is asked for while the Climate view is not open
+  or the daily limit is reached; a map download that has begun is finished and kept (at most 60 minutes). All bytes count
+  toward the limit. The first download is about 26 MB, shown on the card as "Downloading NASA's record: n of about 26 MB".
+- A map file that cannot be used (it cannot be read, or has fewer complete years or an older newest month than the saved
+  record) is noted with its ETag in `climate_refused.txt`. Later checks send both ETags in one `If-None-Match` list, so that
+  file is never downloaded again, also after a restart; the ETag of the 304 answer says which of the two files NASA has.
+  Without an ETag the next download is a day later. With nothing saved, the app asks every hour while Climate is open, which
+  costs the 13 KB table. Another version of the app ignores the note, as it may be able to read the file.
+- Kept in `cache\climate\climate.bin` (about 6 MB): only the yearly maps computed from NASA's file, gzip, written under a
+  temporary name and renamed; the time of the last check is in `climate_checked.txt`. The raw file is never kept. A damaged or
+  unknown file is deleted and fetched again, never drawn. NASA recalculates the whole record each month, so a new file
+  replaces every year.
+- Citation (About window, `THIRD-PARTY-NOTICES.txt`): "GISTEMP Team, YYYY: GISS Surface Temperature Analysis (GISTEMP),
+  version 4. NASA Goddard Institute for Space Studies. Dataset accessed YYYY-MM-DD at https://data.giss.nasa.gov/gistemp/.",
+  with the date the saved maps were last changed (the year is that date's), and Lenssen, N., et al., 2024: A GISTEMPv4
+  observational uncertainty ensemble. J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179.
+- Samples: `tests/Samples/gistemp_sample.nc.gz` (the same file cut down to the years 1880, 1881, 2025 and 2026 to November) and
+  `gistemp_global.csv` (NASA's whole table). Offline runs serve these for both URLs, so the record has four years.
 
 ## Spec impact
 

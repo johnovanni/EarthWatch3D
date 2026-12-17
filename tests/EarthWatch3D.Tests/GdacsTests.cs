@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json.Nodes;
 using AstroCore.Earth;
 using EarthWatch3D.Core;
 using EarthWatch3D.Core.Events;
@@ -42,6 +43,54 @@ public sealed class GdacsTests
         Assert.Equal((52, "IN-FA-26"), (inFa.EpisodeId, inFa.EventName));
         Assert.False(inFa.IsCurrent);
         Assert.All(events, e => Assert.Equal(DateTimeKind.Utc, e.ModifiedUtc.Kind));
+    }
+
+    // EW-004: GDACS sends the forecast cone as a MultiPolygon when it has several pieces and as a plain Polygon when it is one.
+    [Fact]
+    public void ReadsAConeSentAsOnePolygon()
+    {
+        var pena = ReadList().Single(e => e.EventId == 1001348);
+        var json = JsonNode.Parse(File.ReadAllText(Sample("gdacs_geometry.json")))!;
+        var cone = json["features"]!.AsArray().Single(f => (string?)f!["properties"]!["Class"] == "Poly_Cones")!["geometry"]!;
+        Assert.Equal("MultiPolygon", (string?)cone["type"]);
+        // The sample's first piece, sent both ways: as a MultiPolygon of one, and as a Polygon.
+        var piece = cone["coordinates"]![0]!.DeepClone();
+        cone["coordinates"] = new JsonArray(piece.DeepClone());
+        var expected = ReadGeometry(json, pena, out _).Cone;
+        cone["type"] = "Polygon";
+        cone["coordinates"] = piece;
+
+        var a = ReadGeometry(json, pena, out var log);
+
+        Assert.DoesNotContain(log.Warnings, w => w.Contains("malformed"));
+        Assert.NotEmpty(a.Cone);
+        Assert.Equal(expected.Select(p => p.Rings.Select(r => r.ToArray())), a.Cone.Select(p => p.Rings.Select(r => r.ToArray())));
+    }
+
+    [Fact]
+    public void AConeSentAsOnePolygonAcrossTheDateLineIsSplit()
+    {
+        var pena = ReadList().Single(e => e.EventId == 1001348);
+        var json = JsonNode.Parse("""
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","properties":{"Class":"Point_Centroid"},"geometry":{"type":"Point","coordinates":[179.5,-15]}},
+              {"type":"Feature","properties":{"Class":"Poly_Cones"},"geometry":{"type":"Polygon",
+                "coordinates":[[[178,-16],[-178,-16],[-178,-12],[178,-12],[178,-16]]]}}]}
+            """)!;
+
+        var a = ReadGeometry(json, pena, out var log);
+
+        Assert.DoesNotContain(log.Warnings, w => w.Contains("malformed"));
+        Assert.Equal(2, a.Cone.Count);
+        Assert.Contains(a.Cone, p => p.Rings[0].All(q => q.LongitudeDeg >= 178));
+        Assert.Contains(a.Cone, p => p.Rings[0].All(q => q.LongitudeDeg <= -178));
+    }
+
+    private static CycloneAdvisory ReadGeometry(JsonNode json, GdacsEvent e, out RecordingLog log)
+    {
+        log = new RecordingLog();
+        using var s = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        return GdacsReader.ReadGeometry(s, e, log);
     }
 
     [Fact]

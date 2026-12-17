@@ -6,6 +6,7 @@ using GlobeCore.Time;
 
 namespace EarthWatch3D.Tests;
 
+[Collection(ViewTests.Name)]
 public class TimeBarBindingTests
 {
     private sealed class FakeClock(DateTime t) : IClock { public DateTime UtcNow { get; set; } = t; }
