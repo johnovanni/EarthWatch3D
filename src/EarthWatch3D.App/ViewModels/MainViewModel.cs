@@ -6,6 +6,8 @@ using EarthWatch3D.App.Services;
 using EarthWatch3D.Core.Events;
 using EarthWatch3D.Core.Geo;
 using EarthWatch3D.Core.Storage;
+using EarthWatch3D.Core.Volcanoes;
+using GlobeCore.Logging;
 using GlobeCore.Geo;
 using GlobeCore.Storage;
 using GlobeCore.Time;
@@ -16,6 +18,9 @@ public partial class MainViewModel : ObservableObject
 {
     // Wall time handed to playback per Tick is capped, so a sleep/resume gap does not leap a replay forward.
     private static readonly TimeSpan MaxTickElapsed = TimeSpan.FromSeconds(5);
+
+    /// <summary>The volcano record; the Volcanoes layer reads it.</summary>
+    public VolcanoStore Volcanoes { get; }
 
     private readonly IClock _clock;
     private readonly IDialogService? _dialogs;
@@ -29,8 +34,11 @@ public partial class MainViewModel : ObservableObject
     /// <param name="dispatcher">The UI thread's dispatcher, used by the status dots; null in tests, where updates
     /// apply directly.</param>
     /// <param name="dialogs">Opens the Settings dialog; null in tests.</param>
-    public MainViewModel(IClock clock, ISettingsStore<AppSettings> settings, Dispatcher? dispatcher = null, IDialogService? dialogs = null)
+    /// <param name="volcanoes">The volcano record the Volcanoes layer draws; null (tests) gives an empty in-memory one.</param>
+    public MainViewModel(IClock clock, ISettingsStore<AppSettings> settings, Dispatcher? dispatcher = null, IDialogService? dialogs = null,
+        VolcanoStore? volcanoes = null)
     {
+        Volcanoes = volcanoes ?? new VolcanoStore(clock, VolcanoList.Bundled, null, new NullLog());
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _dialogs = dialogs;
         ArgumentNullException.ThrowIfNull(settings);
