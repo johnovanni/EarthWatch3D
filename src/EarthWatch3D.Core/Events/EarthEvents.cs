@@ -76,6 +76,6 @@ public sealed record EonetStorm(string Id, DateTime TimeUtc, GeoPosition Locatio
     public override int GetHashCode() => HashCode.Combine(Id, TimeUtc, Title, ClosedUtc, ListEquality.Hash(Fixes));
 }
 
-/// <summary>One volcano on the map: from this week's report, from a USGS alert, or both. Id is "vn" + the volcano number.</summary>
+/// <summary>One volcano on the map: from the newest weekly report, from a USGS alert, or both. Id is "vn" + the volcano number.</summary>
 public sealed record VolcanoMarker(string Id, DateTime TimeUtc, GeoPosition Location, string Title, Uri? Link,
     int Vnum, string Country, WeeklyItem? Report, WeeklyReport? Week, UsgsAlert? Alert) : EarthEvent(EventSource.Volcano, Id, TimeUtc, Location, Title, Link);

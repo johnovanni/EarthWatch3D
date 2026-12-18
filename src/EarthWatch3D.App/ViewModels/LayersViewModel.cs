@@ -21,7 +21,7 @@ public partial class LayersViewModel : ObservableObject
     [ObservableProperty] private bool _showClouds;
     /// <summary>The Temperature layer's switch; <see cref="TemperatureViewModel.IsOn"/> follows it.</summary>
     [ObservableProperty] private bool _showTemperature;
-    /// <summary>The Volcanoes layer: this week's erupting volcanoes and the US volcano alerts.</summary>
+    /// <summary>The Volcanoes layer: the newest weekly report's erupting volcanoes and the US volcano alerts.</summary>
     [ObservableProperty] private bool _showVolcanoes;
     /// <summary>The clouds legend's line saying which day the image is from; set by the scene.</summary>
     [ObservableProperty] private string _cloudsLegend = "No image yet.";

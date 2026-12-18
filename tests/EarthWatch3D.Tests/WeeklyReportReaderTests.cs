@@ -77,6 +77,9 @@ public sealed class WeeklyReportReaderTests
     [Theory]
     [InlineData("next week")]
     [InlineData("")]
+    [InlineData("9-3 December 2026")]
+    [InlineData("29 December-4 December 2027")]
+    [InlineData("1 January-30 January 2027")]
     public void ParseRangeGivesNullForOtherText(string text) => Assert.Null(WeeklyReportReader.ParseRange(text));
 
     [Fact]

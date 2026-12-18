@@ -2,6 +2,8 @@
 
 Status: draft for the owner's review, 2026-12-17.
 
+Built 2026-12-17; this text was updated to match the build.
+
 ## 1. What and why
 
 The owner asked whether volcanic activity can be shown on the globe, and chose a layer about **what is erupting now**
@@ -44,11 +46,11 @@ Its tooltip is the layer's key (as the other layers have): the shapes, the USGS 
 dates. `--layers volcanoes` turns it on for diagnostics.
 
 **Markers** (drawn on the overlay canvas at a constant screen size at any zoom, about the size of the quake discs of M5):
-- A volcano in this week's report: a **triangle pointing up**. **Filled white** for "New Eruptive Activity", **white
+- A volcano in the newest weekly report: a **triangle pointing up**. **Filled white** for "New Eruptive Activity", **white
   outline with a dark interior** for "Continuing Eruptive Activity". A thin dark edge keeps it visible over clouds and
   bright land.
-- A US volcano with a raised USGS alert: a **ring around the triangle** in the official aviation color code (yellow,
-  orange or red). If it is not in this week's report, its triangle is **outlined in the alert color** (no white), so it
+- A US volcano with a raised USGS alert: a **ring around the triangle** in the USGS aviation color code (yellow,
+  orange or red), independent of the alert level (the level is in words on the card and in the hover). If it is not in the newest weekly report, its triangle is **outlined in the alert color** (no white), so it
   cannot be mistaken for a white-outlined "continuing" one.
 - An old report changes nothing on the markers: they are the newest information there is. Its age is said in words
   instead (the card, every hover and the details panel name the report's dates).
@@ -116,7 +118,9 @@ plain text (paragraphs kept), its "Source:" line, and links to the Smithsonian v
 - Each report and each USGS alert change is saved in the event cache as it arrives (reports for 8 weeks; alert changes
   for 8 days, beyond the 7-day replay). Bump the event cache's SchemaVersion.
 - In replay: the newest saved report published at or before the display time, and each US volcano's alert as of the
-  display time. Before the first saved one, the card says "No volcano report saved from before this time" (and the
+  display time. The newest report is never pruned. US alerts are shown only where a check confirmed them within the
+  hour before; otherwise the card says "US alerts not checked at this time (the app was not running or could not reach
+  USGS)." Before the first saved one, the card says "No volcano report saved from before this time" (and the
   same for US alerts) instead of showing today's.
 
 ## 7. Status dots and credits
@@ -140,6 +144,8 @@ About 30 KB every 3 hours and 2 KB every 30 minutes: under 1 MB a day. Counted b
 - No answer, an error, or a changed format: keep showing the saved data, the dot turns yellow then red, and the card says
   what could not be checked and since when. Never a crash or an empty layer without words.
 - A report item that cannot be read (no position, a title in another form) is logged and skipped; the rest are shown.
+- A USGS entry that cannot be read (for example an unknown vnum) makes the whole check fail: the alerts go Stale, then
+  Unknown after 24 hours, as below.
 - An unknown USGS alert level or color is shown as text, with a gray ring.
 - USGS alerts are safety information, so stale ones are not kept as if current: while checks fail, the hover and the card
   say "US alerts as of 14:05 UTC; could not check since". After 24 hours without a successful check the rings are
@@ -155,7 +161,7 @@ About 30 KB every 3 hours and 2 KB every 30 minutes: under 1 MB a day. Counted b
 
 - Reader: the 2026-12-17 sample gives 23 volcanoes with names, countries, kinds, dates, vnums and positions; the "?" is
   kept; HTML becomes paragraphs; one damaged item is skipped and the rest read.
-- USGS reader: the sample gives 3 alerts; positions come from the bundled list; an unknown vnum is skipped and logged.
+- USGS reader: the sample gives 3 alerts; positions come from the bundled list; an entry that cannot be read (an unknown vnum) fails the whole check (Stale, then Unknown after 24 h).
 - Replay: the report and alert shown at a display time are those in force then; before the first, the card's message.
 - Card wording for: normal, old report, failed check, no US alerts.
 - Pictures drawn by the app for the two scenes, checked by eye: triangles readable over day, night, clouds and the

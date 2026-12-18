@@ -69,7 +69,7 @@ public static class VolcanoText
     public const string AlertsNotCheckedYet = "US alerts not checked yet";
 
     /// <summary>The card's line in a replay at a time the USGS alerts were not checked.</summary>
-    public const string AlertsNotCheckedThen = "US alerts not checked at this time (the app was not running).";
+    public const string AlertsNotCheckedThen = "US alerts not checked at this time (the app was not running or could not reach USGS).";
 
     /// <summary>
     /// Added to the hover of a US volcano when the alerts are unknown (no successful check for over 24 hours): "US alert

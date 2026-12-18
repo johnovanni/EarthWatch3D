@@ -79,7 +79,7 @@ public static partial class WeeklyReportReader
     }
 
     /// <summary>"26 November-2 December 2026", "3-9 December 2026", "29 December 2026-4 January 2027" or
-    /// "29 December-4 January 2027" (only the end's year: a start after the end is in the year before).</summary>
+    /// "29 December-4 January 2027" (only the end's year: a start month after the end month is in the year before); a range longer than 14 days is rejected.</summary>
     public static (DateOnly From, DateOnly To)? ParseRange(string text)
     {
         var m = RangePattern().Match(text.Trim());
@@ -95,8 +95,10 @@ public static partial class WeeklyReportReader
         {
             var to = new DateOnly(y2, mon2.Value, d2);
             var from = new DateOnly(y1, mon1.Value, d1);
-            if (from > to && !m.Groups["y1"].Success) from = new DateOnly(y2 - 1, mon1.Value, d1);
-            return from <= to ? (from, to) : null;
+            // Only the end's year given: a start month later than the end month (December-January) is in the year before.
+            if (!m.Groups["y1"].Success && m.Groups["m1"].Success && mon1.Value > mon2.Value)
+                from = new DateOnly(y2 - 1, mon1.Value, d1);
+            return from <= to && to.DayNumber - from.DayNumber <= 14 ? (from, to) : null;
         }
         catch (ArgumentOutOfRangeException) { return null; }
     }

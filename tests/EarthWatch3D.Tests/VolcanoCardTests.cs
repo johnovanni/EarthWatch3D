@@ -147,7 +147,7 @@ public sealed class VolcanoCardTests
         r.Store.AddAlerts([Alert(2, "WATCH")]);   // the app was closed in between
         r.Vm.Timeline.ReplayAt(Now.AddHours(3));
         Assert.Equal(["Weekly report for 26 Nov–2 Dec 2026", "Smithsonian / USGS",
-                      "US alerts not checked at this time (the app was not running)."], r.Lines);
+                      "US alerts not checked at this time (the app was not running or could not reach USGS)."], r.Lines);
         r.Vm.Timeline.ReplayAt(Now.AddMinutes(30));
         Assert.Contains("US alerts: 1 Watch", r.Lines);
     }
