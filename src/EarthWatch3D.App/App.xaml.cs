@@ -20,6 +20,7 @@ using EarthWatch3D.Core.Lightning.Mtg;
 using EarthWatch3D.Core.Storage;
 using EarthWatch3D.Core.Temperature.Climate;
 using EarthWatch3D.Core.Temperature.Gfs;
+using EarthWatch3D.Core.Volcanoes;
 using GlobeCore.Earth.Clouds;
 using GlobeCore.Feeds;
 using GlobeCore.Imaging;
@@ -171,7 +172,10 @@ public partial class App : Application
         var climateStore = new ClimateStore(paths.ClimateDir, log);
         var dialogs = new DialogService(() => mainWindow, _settings, credentials, eumetsat.TestAsync, Applied,
             new ShellLinkOpener(), paths.Root, () => climateStore.DownloadedUtc);
-        var vm = main = new MainViewModel(clock, _settings, Dispatcher, dialogs);
+        // The volcano record (weekly reports, USGS alerts) is read now, before any feed can add to it (Load replaces what was added).
+        var volcanoes = new VolcanoStore(wall, VolcanoList.Bundled, paths.VolcanoesFile, log);
+        volcanoes.Load();
+        var vm = main = new MainViewModel(clock, _settings, Dispatcher, dialogs, volcanoes);
         var zones = new ZoneCache(http, paths, wall, log);
         // The feed runs on a pool thread, so it reads the toggle from a field that PropertyChanged keeps up to date.
         bool wantClouds = vm.Layers.ShowClouds;
@@ -229,6 +233,8 @@ public partial class App : Application
             new NhcFeed(http, store, log),
             new NwsFeed(http, store, zones, () => vm.CurrentFilter.AlertTypes, wall, log),
             new EonetFeed(http, store, log),
+            new WeeklyReportFeed(http, volcanoes, log),
+            new UsgsVolcanoFeed(http, volcanoes, log),
             glmEast,
             Glm(LightningSensor.GoesWest),
             mtg,

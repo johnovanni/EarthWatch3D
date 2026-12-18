@@ -7,6 +7,8 @@
     { "name": "face-sun",         "displayTimeUtc": "2026-11-11T20:00:00Z", "faceSun": true,      "layers": ["coastlines"] },
     { "name": "night-asia",       "displayTimeUtc": "2026-11-12T08:00:00Z", "lookAt": [30, 100],  "layers": ["coastlines", "quakes"] },
     { "name": "dateline-storm",   "displayTimeUtc": "2026-11-11T20:00:00Z", "lookAt": [15, 180],  "layers": ["cyclones", "coastlines"] },
-    { "name": "storm-replay",    "displayTimeUtc": "2026-11-09T03:00:00Z", "lookAt": [10, -160], "layers": ["cyclones", "coastlines"] }
+    { "name": "storm-replay",    "displayTimeUtc": "2026-11-09T03:00:00Z", "lookAt": [10, -160], "layers": ["cyclones", "coastlines"] },
+    { "name": "volcanoes-pacific", "displayTimeUtc": "2026-11-11T20:00:00Z", "lookAt": [0, 150],    "layers": ["volcanoes", "coastlines"] },
+    { "name": "volcanoes-alaska",  "displayTimeUtc": "2026-11-11T20:00:00Z", "lookAt": [55, -165], "layers": ["volcanoes", "coastlines"] }
   ]
 }

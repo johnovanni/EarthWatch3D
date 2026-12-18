@@ -1,0 +1,1213 @@
+# Global Volcanism Program, 2026. Volcanoes of the World (v. 5.4.1; 15 Nov 2026). Distributed by Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4
+# Downloaded 2026-12-17
+# Smithsonian data under its terms of use (non-commercial); not covered by the app's MIT license
+vnum,name,country,lat,lon
+210010,West Eifel Volcanic Field,Germany,50.17,6.85
+210020,Chaine des Puys,France,45.786,2.981
+210030,Olot Volcanic Field,Spain,42.17,2.53
+210040,Calatrava Volcanic Field,Spain,38.87,-4.02
+211004,Colli Albani,Italy,41.7569,12.7251
+211010,Campi Flegrei,Italy,40.827,14.139
+211020,Vesuvius,Italy,40.821,14.426
+211030,Ischia,Italy,40.73,13.897
+211031,Palinuro,Italy,39.48,14.83
+211040,Stromboli,Italy,38.789,15.213
+211041,Panarea,Italy,38.638,15.064
+211042,Lipari,Italy,38.49,14.933
+211050,Vulcano,Italy,38.404,14.962
+211060,Etna,Italy,37.748,14.999
+211070,Campi Flegrei del Mar di Sicilia,Italy,37.1,12.7
+211071,Pantelleria,Italy,36.77,12.02
+211080,Marsili,Italy,39.284,14.399
+212020,Methana,Greece,37.6186,23.3331
+212030,Milos,Greece,36.699,24.439
+212040,Santorini,Greece,36.404,25.396
+212042,Kolumbo,Greece,36.524,25.483
+212050,Nisyros,Greece,36.5888,27.1553
+213000,Kula,Turkiye,38.58,28.52
+213002,Hasandag-Keciboyduran Volcanic Complex,Turkiye,38.13,34.17
+213010,Erciyes Volcanic Complex,Turkiye,38.531,35.447
+213011,Karaca Dag,Turkiye,37.67,39.83
+213020,Nemrut Dagi,Turkiye,38.654,42.229
+213030,Tenduruk Dagi,Turkiye,39.356,43.874
+213040,Ararat,Turkiye,39.7,44.3
+214010,Elbrus,Russia,43.351,42.442
+214020,Kazbek,Georgia,42.697,44.5184
+214050,Samsari Volcanic Center,Georgia,41.542,43.7
+214060,Aragats,Armenia,40.53,44.2
+214070,Ghegham Volcanic Ridge,Armenia,40.283,45
+214080,Vaiyots-Sar,Armenia,39.797,45.497
+214090,Porak,Armenia-Azerbaijan,40.028,45.74
+214100,Tskhouk-Karckar,Armenia-Azerbaijan,39.742,45.992
+221010,"Tair, Jebel at",Yemen,15.55,41.83
+221020,Zubair Group,Yemen,15.05,42.18
+221021,Zukur,Yemen,14.02,42.75
+221022,Hanish,Yemen,13.72,42.73
+221040,Alid,Eritrea,14.88,39.92
+221041,Dallol,Ethiopia,14.242,40.3
+221050,Gada Ale,Ethiopia,13.975,40.408
+221060,Alu-Dalafilla,Ethiopia,13.793,40.553
+221071,Bora Ale,Ethiopia,13.725,40.6
+221080,Erta Ale,Ethiopia,13.601,40.666
+221090,Ale Bagu,Ethiopia,13.512,40.631
+221091,Hayli Gubbi,Ethiopia,13.5111,40.7161
+221100,Dubbi,Eritrea,13.579,41.809
+221101,Nabro,Eritrea,13.37,41.7
+221102,Mallahle,Ethiopia-Eritrea,13.27,41.65
+221103,Sork Ale,Ethiopia-Eritrea,13.18,41.725
+221104,Asavyo,Ethiopia,13.098,41.599
+221105,Mat Ala,Ethiopia,13.106,41.161
+221106,Tat Ali,Ethiopia,13.284,41.063
+221107,Borawli,Ethiopia,13.304,40.987
+221110,Afdera,Ethiopia,13.088,40.853
+221111,Ma Alalta,Ethiopia,13.013,40.185
+221112,Alayta,Ethiopia,12.888,40.573
+221113,Dabbahu,Ethiopia,12.595,40.48
+221114,Dabbayra,Ethiopia,12.38,40.07
+221115,Manda Hararo,Ethiopia,12.17,40.82
+221116,Groppo,Ethiopia,11.816,40.242
+221120,Kurub,Ethiopia,11.88,41.208
+221122,Manda-Inakir,Ethiopia-Djibouti,12.38,42.2
+221123,Mousa Alli,Ethiopia-Eritrea-Djibouti,12.469,42.404
+221124,Gufa,Eritrea-Djibouti,12.55,42.53
+221125,Assab Volcanic Field,Eritrea,12.95,42.43
+221126,Ardoukoba,Djibouti,11.58,42.47
+221127,Manda Gargori,Ethiopia,11.75,41.48
+221141,Dama Ali,Ethiopia,11.28,41.63
+221150,Gabillema,Ethiopia,11.08,41.27
+221151,Yangudi,Ethiopia,10.58,41.042
+221160,Ayelu,Ethiopia,10.082,40.702
+221170,Adwa,Ethiopia,10.063,40.831
+221171,Hertali,Ethiopia,9.78,40.33
+221172,Liado Hayk,Ethiopia,9.57,40.28
+221180,Dofen,Ethiopia,9.35,40.13
+221190,Fentale,Ethiopia,8.985,39.906
+221191,Beru,Ethiopia,8.95,39.75
+221200,Kone,Ethiopia,8.8105,39.6946
+221210,Boset,Ethiopia,8.558,39.475
+221220,Bishoftu Volcanic Field,Ethiopia,8.78,38.98
+221222,Melkassa,Ethiopia,8.43,39.35
+221230,Gedemsa,Ethiopia,8.363,39.172
+221250,Bora-Bericha-Tullu Moye,Ethiopia,8.2114,39.0812
+221252,East Ziway,Ethiopia,7.874,38.902
+221260,Butajiri-Silti Field,Ethiopia,8.05,38.35
+221270,Aluto,Ethiopia,7.77,38.78
+221280,Shala,Ethiopia,7.4569,38.5571
+221290,Corbetti,Ethiopia,7.193,38.39
+221291,Bilate River Field,Ethiopia,7.07,38.1
+221294,Northern Lake Abaya Volcanic Field,Ethiopia,6.76,37.97
+221320,Korath Range,Ethiopia,5.117,35.892
+221330,Mega Volcanic Field,Ethiopia,3.971,38.213
+222001,Lake Turkana North Island,Kenya,4.0631,36.0458
+222010,Lake Turkana Central Island,Kenya,3.496,36.0365
+222020,Lake Turkana South Island,Kenya,2.6364,36.5958
+222021,Marsabit,Kenya,2.32,37.97
+222030,"Barrier, The",Kenya,2.32,36.57
+222040,Namarunu,Kenya,1.98,36.43
+222050,Segererua Plateau,Kenya,1.57,37.9
+222051,Emuruangogolak,Kenya,1.5,36.33
+222052,Silali,Kenya,1.15,36.23
+222053,Paka,Kenya,0.92,36.18
+222054,Korosi,Kenya,0.77,36.12
+222055,Ol Kokwe,Kenya,0.62,36.075
+222056,Nyambeni Hills,Kenya,0.23,37.87
+222060,Menengai,Kenya,-0.2,36.07
+222070,Homa Mountain,Kenya,-0.38,34.5
+222071,Elmenteita Badlands,Kenya,-0.546,36.249
+222080,"Eburru, Ol Doinyo",Kenya,-0.65,36.22
+222090,Olkaria,Kenya,-0.904,36.292
+222100,Longonot,Kenya,-0.914,36.446
+222110,Suswa,Kenya,-1.151,36.357
+222120,"Lengai, Ol Doinyo",Tanzania,-2.764,35.914
+222130,Chyulu Hills,Kenya,-2.68,37.88
+222160,Meru,Tanzania,-3.244,36.75
+222164,Ngozi,Tanzania,-9.0036,33.552
+222166,Rungwe,Tanzania,-9.135,33.668
+222170,Kyejo,Tanzania,-9.229,33.792
+223001,Fort Portal Volcanic Field,Uganda,0.7,30.25
+223002,Ndali-Kasenda Volcanic Field,Uganda,0.4583,30.275
+223020,Nyamulagira,DR Congo,-1.408,29.2
+223030,Nyiragongo,DR Congo,-1.52,29.25
+223040,Karisimbi,DR Congo-Rwanda,-1.506,29.45
+223045,Mugogo,DR Congo,-1.3687,29.48
+224004,"Basile, Pico",Equatorial Guinea,3.588,8.762
+224010,Cameroon,Cameroon,4.203,9.17
+224011,Tombel Graben,Cameroon,4.758,9.717
+224030,Oku Volcanic Field,Cameroon,6.25,10.5
+225001,Todra Volcanic Field,Niger,17.68,8.5
+225004,Tahalra Volcanic Field,Algeria,22.67,5
+225005,Atakor Volcanic Field,Algeria,23.33,5.83
+225006,Manzaz Volcanic Field,Algeria,23.92,5.83
+225009,"Toh, Tarso",Chad,21.33,16.33
+225010,"Tousside, Tarso",Chad,21.0408,16.473
+225020,"Voon, Tarso",Chad,20.92,17.28
+225021,"Koussi, Emi",Chad,19.8,18.53
+225030,"Marra, Jebel",Sudan,12.95,24.27
+225040,Kutum Volcanic Field,Sudan,14.57,25.85
+225050,Meidob Volcanic Field,Sudan,15.32,26.47
+225060,Bayuda Volcanic Field,Sudan,18.33,32.75
+231001,"Ash Shaam, Harrat",Syria-Jordan-Saudi Arabia,32.333,37.583
+231040,"Lunayyir, Harrat",Saudi Arabia,25.17,37.75
+231050,"Ithnayn, Harrat",Saudi Arabia,26.58,40.2
+231060,"Khaybar, Harrat",Saudi Arabia,25.5,40
+231070,"Rahat, Harrat",Saudi Arabia,23.08,39.78
+231071,"Kishb, Harrat",Saudi Arabia,22.8,41.38
+231072,"Birk, Harrat al",Saudi Arabia,18.37,41.63
+231080,"Yar, Jabal",Saudi Arabia,17.05,42.83
+231090,"Arhab, Harra of",Yemen,15.6025,44.0978
+231110,"Haylan, Jabal",Yemen,15.4,45.1
+231120,"Dhamar, Harras of",Yemen,14.57,44.67
+231160,"Sawad, Harra Es-",Yemen,13.58,46.12
+231170,Balhaf-Bir Ali Volcanic Field,Yemen,14.067,48.3
+231180,Bir Borhut,Yemen,15.515,50.935
+232010,Damavand,Iran,35.951,52.109
+233001,"Grille, La",Union of the Comoros,-11.4861,43.35
+233005,Mayotte,France,-12.83,45.17
+233010,Karthala,Union of the Comoros,-11.7658,43.3639
+233020,"Fournaise, Piton de la",France,-21.244,55.708
+233040,Fani Maore,France,-12.9121,45.7075
+234000,Boomerang Seamount,France,-37.7216,77.8221
+234001,Amsterdam Island,France,-37.83,77.52
+234002,St. Paul,France,-38.72,77.53
+234010,Heard,Australia,-53.106,73.513
+234011,McDonald Islands,Australia,-53.0394,72.595
+234020,Kerguelen Islands,France,-49.58,69.5
+234030,"Est, Ile de l'",France,-46.43,52.2
+234040,"Possession, Ile de la",France,-46.42,51.75
+234050,"Cochons, Ile aux",France,-46.1,50.23
+234060,Prince Edward Island,South Africa,-46.63,37.95
+234070,Marion Island,South Africa,-46.9,37.75
+241020,Auckland Volcanic Field,New Zealand,-36.89,174.81
+241021,Tuhua/Mayor Island,New Zealand,-37.28,176.25
+241030,Taranaki,New Zealand,-39.3,174.07
+241040,Whakaari/White Island,New Zealand,-37.52,177.18
+241050,Okataina,New Zealand,-38.1569,176.5069
+241070,Taupo,New Zealand,-38.7811,175.893
+241080,Tongariro,New Zealand,-39.157,175.632
+241100,Ruapehu,New Zealand,-39.28,175.57
+241101,Clark,New Zealand,-36.446,177.839
+241102,Tangaroa,New Zealand,-36.321,178.028
+241110,Rumble V,New Zealand,-36.142,178.196
+241120,Rumble IV,New Zealand,-36.13,178.05
+241130,Rumble III,New Zealand,-35.745,178.478
+241131,Rumble II West,New Zealand,-35.353,178.527
+241140,Healy,New Zealand,-35.004,178.973
+241150,Brothers,New Zealand,-34.875,179.0667
+242001,Wright,New Zealand,-31.85,-179.18
+242005,Havre Seamount,New Zealand,-31.08,-179.033
+242010,Curtis Island,New Zealand,-30.543,-178.556
+242021,Macauley,New Zealand,-30.21,-178.475
+242022,Giggenbach,New Zealand,-30.036,-178.712
+242030,Raoul Island,New Zealand,-29.27,-177.92
+242050,Monowai,New Zealand,-25.887,-177.188
+243001,Kermadec Arc at 24.8°S,Tonga,-24.8,-177.02
+243010,Tofua Arc at 21.3°S,Tonga,-21.338,-175.65
+243011,Tofua Arc at 21.1°S,Tonga,-21.15,-175.75
+243018,Pelorus Reef,Tonga,-22.846,-176.43
+243030,Tofua Arc at 20.9°S,Tonga,-20.852,-175.55
+243040,Hunga Tonga-Hunga Ha'apai,Tonga,-20.5532,-175.3841
+243050,Fonuafo'ou,Tonga,-20.32,-175.42
+243060,Tofua,Tonga,-19.75,-175.07
+243061,Kao,Tonga,-19.668,-175.016
+243070,Lateiki,Tonga,-19.18,-174.87
+243080,Home Reef,Tonga,-18.992,-174.775
+243090,Late,Tonga,-18.806,-174.65
+243091,Tofua Arc at 18.3°S,Tonga,-18.325,-174.365
+243100,Fonualei,Tonga,-18.023,-174.317
+243101,Tafahi,Tonga,-15.854,-173.747
+243102,Curacoa,Tonga,-15.62,-173.67
+243110,Niuafo'ou,Tonga,-15.6,-175.63
+243111,Dugong,Tonga,-15.431,-175.725
+243112,Lobster,Tonga,-15.333,-176.283
+243120,Tafu-Maka,Tonga,-15.37,-174.23
+243130,West Mata,Tonga,-15.1,-173.75
+243140,Niuatahi,Tonga,-15.3675,-174.0028
+244000,Vailuluu,United States,-14.215,-169.058
+244001,Tau,United States,-14.23,-169.454
+244010,Ofu-Olosega,United States,-14.175,-169.618
+244020,Tutuila,United States,-14.2903,-170.7019
+244021,Malumalu,United States,-14.601,-169.787
+244030,Upolu,Samoa,-13.935,-171.72
+244040,Savaii,Samoa,-13.612,-172.525
+245010,Taveuni,Fiji,-16.8412,-179.9644
+245030,Nabukelevu,Fiji,-19.1181,177.9815
+250010,St. Andrew Strait,Papua New Guinea,-2.38,147.35
+250030,Titan Ridge,Papua New Guinea,-3.03,147.78
+251001,Blup Blup,Papua New Guinea,-3.507,144.605
+251002,Kadovar,Papua New Guinea,-3.608,144.588
+251010,Bam,Papua New Guinea,-3.613,144.818
+251020,Manam,Papua New Guinea,-4.08,145.037
+251030,Karkar,Papua New Guinea,-4.647,145.976
+251041,Hankow Reef,Papua New Guinea,-4.883,146.717
+251050,Long Island,Papua New Guinea,-5.3144,147.105
+251060,Umboi,Papua New Guinea,-5.592,147.892
+251070,Ritter Island,Papua New Guinea,-5.519,148.115
+251080,Sakar,Papua New Guinea,-5.4098,148.0836
+252010,Langila,Papua New Guinea,-5.525,148.42
+252040,Dakataua,Papua New Guinea,-5.0455,150.0996
+252050,Bola,Papua New Guinea,-5.141,150.038
+252060,Garua Harbour,Papua New Guinea,-5.3,150.07
+252070,Krummel-Garbuna-Welcker,Papua New Guinea,-5.416,150.027
+252071,Lolo,Papua New Guinea,-5.466,150.509
+252080,Witori,Papua New Guinea,-5.5745,150.5161
+252090,Sulu Range,Papua New Guinea,-5.5,150.942
+252100,Hargy,Papua New Guinea,-5.33,151.1
+252110,Bamus,Papua New Guinea,-5.2,151.23
+252120,Ulawun,Papua New Guinea,-5.05,151.33
+252130,Lolobau,Papua New Guinea,-4.9156,151.1617
+252140,Rabaul,Papua New Guinea,-4.2459,152.1937
+252150,Tavui,Papua New Guinea,-4.1089,152.2134
+253010,Lamington,Papua New Guinea,-8.95,148.15
+253011,Hydrographers Range,Papua New Guinea,-9,148.37
+253021,Managlase Plateau,Papua New Guinea,-9.08,148.33
+253030,Victory,Papua New Guinea,-9.2003,149.072
+253040,Sessagara Hills,Papua New Guinea,-9.5542,149.1278
+253041,Goodenough,Papua New Guinea,-9.358,150.246
+253050,Iamalele,Papua New Guinea,-9.5056,150.5239
+253060,Dawson Strait Group,Papua New Guinea,-9.62,150.88
+255010,Balbi,Papua New Guinea,-5.9156,155.0008
+255011,Billy Mitchell,Papua New Guinea,-6.0898,155.2254
+255020,Bagana,Papua New Guinea,-6.137,155.196
+255021,Takuan Group,Papua New Guinea,-6.442,155.608
+255030,Loloru,Papua New Guinea,-6.52,155.62
+255050,Simbo,Solomon Islands,-8.292,156.52
+255052,Kana Keoki,Solomon Islands,-8.75,157.03
+255053,Coleman Seamount,Solomon Islands,-8.841,157.16
+255060,Kavachi,Solomon Islands,-8.991,157.979
+255061,New Georgia at 8.9°S,Solomon Islands,-8.92,158.03
+255070,Savo,Solomon Islands,-9.1324,159.8119
+256010,Tinakula,Solomon Islands,-10.386,165.804
+257001,Motlav,Vanuatu,-13.67,167.67
+257010,Suretamatai,Vanuatu,-13.8,167.47
+257020,Gaua,Vanuatu,-14.281,167.514
+257030,Ambae,Vanuatu,-15.389,167.835
+257040,Ambrym,Vanuatu,-16.25,168.12
+257050,Lopevi,Vanuatu,-16.507,168.346
+257060,East Epi,Vanuatu,-16.6797,168.3893
+257070,Kuwae,Vanuatu,-16.8304,168.5227
+257081,Nguna-Emau,Vanuatu,-17.4522,168.353
+257090,Traitor's Head,Vanuatu,-18.754,169.238
+257100,Yasur,Vanuatu,-19.532,169.447
+258001,Gemini-Oscostar,Vanuatu,-20.957,170.13
+258010,Matthew Island,France - claimed by Vanuatu,-22.33,171.32
+258020,Hunter Island,France - claimed by Vanuatu,-22.4,172.05
+259010,Newer Volcanics Province,Australia,-37.77,142.5
+259804,McBride Volcanic Province,Australia,-18.367,144.567
+260010,Barren Island,India,12.278,93.858
+261030,Peuet Sague,Indonesia,4.903,96.289
+261050,"Telong, Bur ni",Indonesia,4.769,96.821
+261070,Singkut,Indonesia,3.2379,98.5127
+261080,Sinabung,Indonesia,3.17,98.392
+261120,Sorikmarapi,Indonesia,0.6834,99.5409
+261121,Malintang,Indonesia,0.4756,99.6628
+261130,Talakmau,Indonesia,0.0787,99.984
+261140,Marapi,Indonesia,-0.38,100.474
+261150,Tandikat-Singgalang,Indonesia,-0.4311,100.3192
+261160,Talang,Indonesia,-0.979,100.681
+261170,Kerinci,Indonesia,-1.697,101.264
+261180,Sumbing,Indonesia,-2.414,101.728
+261220,Kaba,Indonesia,-3.5156,102.6261
+261230,Dempo,Indonesia,-4.016,103.121
+261231,Patah,Indonesia,-4.257,103.306
+261251,Ranau,Indonesia,-4.871,103.925
+261270,Suoh,Indonesia,-5.25,104.27
+262000,Krakatau,Indonesia,-6.1009,105.4233
+263010,Pulosari,Indonesia,-6.343,105.978
+263020,Karang,Indonesia,-6.268,106.05
+263040,Perbakti-Gagak,Indonesia,-6.75,106.675
+263050,Salak,Indonesia,-6.716,106.733
+263060,Gede-Pangrango,Indonesia,-6.786,106.983
+263070,Patuha,Indonesia,-7.162,107.4
+263090,Tangkuban Parahu,Indonesia,-6.77,107.6
+263100,Papandayan,Indonesia,-7.3175,107.7306
+263130,Guntur,Indonesia,-7.143,107.841
+263131,Tampomas,Indonesia,-6.7639,107.9612
+263140,Galunggung,Indonesia,-7.25,108.058
+263150,Talagabodas,Indonesia,-7.208,108.07
+263170,Ciremai,Indonesia,-6.895,108.408
+263180,Slamet,Indonesia,-7.242,109.208
+263200,Dieng Volcanic Complex,Indonesia,-7.2,109.879
+263210,Sundoro,Indonesia,-7.3014,109.997
+263220,Sumbing,Indonesia,-7.3819,110.0747
+263240,Merbabu,Indonesia,-7.454,110.44
+263250,Merapi,Indonesia,-7.54,110.446
+263260,Lawu,Indonesia,-7.625,111.192
+263280,Kelud,Indonesia,-7.935,112.314
+263281,Kawi-Butak,Indonesia,-7.92,112.45
+263290,Arjuno-Welirang,Indonesia,-7.733,112.575
+263291,Penanggungan,Indonesia,-7.616,112.62
+263300,Semeru,Indonesia,-8.108,112.922
+263310,Tengger Caldera,Indonesia,-7.942,112.95
+263320,Lamongan,Indonesia,-7.981,113.341
+263330,Iyang-Argapura,Indonesia,-7.97,113.57
+263340,Raung,Indonesia,-8.119,114.056
+263350,Ijen,Indonesia,-8.058,114.242
+263351,Baluran,Indonesia,-7.85,114.37
+264001,Buyan-Bratan,Indonesia,-8.283,115.133
+264010,Batur,Indonesia,-8.2403,115.3775
+264020,Agung,Indonesia,-8.343,115.508
+264030,Rinjani,Indonesia,-8.42,116.47
+264040,Tambora,Indonesia,-8.25,118
+264050,Sangeang Api,Indonesia,-8.2,119.07
+264060,"Sano, Wai",Indonesia,-8.7345,120.0074
+264071,Ranakah,Indonesia,-8.637,120.5302
+264080,Inierie,Indonesia,-8.875,120.95
+264090,Inielika,Indonesia,-8.73,120.98
+264100,Ebulobo,Indonesia,-8.817,121.191
+264110,Iya,Indonesia,-8.891,121.641
+264140,Kelimutu,Indonesia,-8.77,121.82
+264150,Paluweh,Indonesia,-8.32,121.708
+264160,Egon,Indonesia,-8.676,122.455
+264180,Lewotobi,Indonesia,-8.542,122.775
+264220,Iliboleng,Indonesia,-8.342,123.258
+264230,Lewotolok,Indonesia,-8.274,123.508
+264240,Ililabalekan,Indonesia,-8.55,123.38
+264250,Iliwerung,Indonesia,-8.532,123.573
+264260,"Tara, Batu",Indonesia,-7.791,123.585
+264270,Sirung,Indonesia,-8.4972,124.1306
+265040,Wurlali,Indonesia,-7.125,128.675
+265050,Teon,Indonesia,-6.976,129.144
+265060,Nila,Indonesia,-6.73,129.5
+265070,Serua,Indonesia,-6.312,130.017
+265080,Manuk,Indonesia,-5.543,130.303
+265090,Banda Api,Indonesia,-4.523,129.881
+266010,Colo,Indonesia,-0.162,121.601
+266020,Ambang,Indonesia,0.75,124.42
+266030,Soputan,Indonesia,1.112,124.737
+266100,Lokon-Empung,Indonesia,1.3644,124.7992
+266110,Mahawu,Indonesia,1.352,124.865
+266120,Klabat,Indonesia,1.454,125.031
+266130,Tangkoko-Duasudara,Indonesia,1.518,125.185
+267010,Ruang,Indonesia,2.3058,125.3671
+267020,Karangetang,Indonesia,2.781,125.407
+267030,Banua Wuhu,Indonesia,3.1463,125.4422
+267040,Awu,Indonesia,3.689,125.447
+268001,Tarakan,Indonesia,1.832,127.825
+268010,Dukono,Indonesia,1.6992,127.8783
+268020,Tobaru,Indonesia,1.63,127.67
+268030,Ibu,Indonesia,1.4941,127.6324
+268040,Gamkonora,Indonesia,1.38,127.53
+268050,Todoko-Ranu,Indonesia,1.2389,127.4556
+268051,Jailolo,Indonesia,1.08,127.439
+268052,Hiri,Indonesia,0.8971,127.317
+268060,Gamalama,Indonesia,0.81,127.3322
+268061,Kie Matubu,Indonesia,0.6623,127.4029
+268062,Mare,Indonesia,0.57,127.4
+268063,Moti,Indonesia,0.454,127.411
+268070,Kie Besi,Indonesia,0.32,127.4
+271011,Melebingoy,Philippines,6.113,124.892
+271020,Matutum,Philippines,6.3604,125.0765
+271031,Leonard Range,Philippines,7.382,126.047
+271040,Makaturing,Philippines,7.644,124.317
+271060,Ragang,Philippines,7.691,124.507
+271070,Musuan,Philippines,7.8765,125.0697
+271080,Camiguin,Philippines,9.203,124.673
+272020,Kanlaon,Philippines,10.4096,123.13
+272050,Cabalían,Philippines,10.285,125.218
+272080,Biliran,Philippines,11.523,124.535
+273010,Bulusan,Philippines,12.769,124.056
+273030,Mayon,Philippines,13.257,123.685
+273041,Iriga,Philippines,13.458,123.451
+273042,Isarog,Philippines,13.658,123.38
+273050,Banahaw,Philippines,14.07,121.48
+273060,San Pablo Volcanic Field,Philippines,14.12,121.3
+273070,Taal,Philippines,14.0106,120.9975
+273083,Pinatubo,Philippines,15.13,120.35
+273090,Cagua,Philippines,18.222,122.123
+274010,Camiguin de Babuyanes,Philippines,18.83,121.86
+274020,Didicas,Philippines,19.077,122.202
+274030,Babuyan Claro,Philippines,19.524,121.95
+274060,Iraya,Philippines,20.469,122.01
+275001,Hainan Volcanic Field,China,19.905,110.229
+275020,Ly Son Group,Vietnam,15.38,109.12
+275060,"Cendres, Ile des",Vietnam,10.158,109.014
+275080,Popa,Burma (Myanmar),20.92,95.25
+275110,Tengchong,China,25.23,98.5
+281031,Kueishantao,Taiwan,24.841,121.953
+281032,Tatun Volcanic Group,Taiwan,25.178,121.553
+282010,Submarine Volcano NNE of Iriomotejima,Japan,24.57,123.93
+282020,Io-Torishima,Japan,27.881,128.223
+282021,Yokoatejima,Japan,28.7994,128.9958
+282022,Akusekijima,Japan,29.465,129.594
+282030,Suwanosejima,Japan,29.638,129.714
+282040,Nakanoshima,Japan,29.859,129.857
+282043,Kuchinoshima,Japan,29.968,129.926
+282050,Kuchinoerabujima,Japan,30.443,130.217
+282060,Kikai,Japan,30.793,130.305
+282070,Ata,Japan,31.18,130.5283
+282080,Aira,Japan,31.5772,130.6589
+282081,Yonemaru-Sumiyoshiike,Japan,31.771,130.592
+282090,Kirishimayama,Japan,31.934,130.862
+282091,Fukue,Japan,32.657,128.849
+282100,Unzendake,Japan,32.761,130.299
+282110,Asosan,Japan,32.8849,131.085
+282120,Kujusan,Japan,33.086,131.249
+282130,Yufu-Tsurumi,Japan,33.282,131.39
+283001,Abu,Japan,34.4833,131.5167
+283002,Sanbesan,Japan,35.141,132.622
+283010,Izu-Tobu,Japan,34.903,139.095
+283020,Hakoneyama,Japan,35.233,139.021
+283030,Fujisan,Japan,35.361,138.728
+283031,Yokodake,Japan,36.0875,138.32
+283040,Ontakesan,Japan,35.8931,137.4806
+283050,Hakusan,Japan,36.155,136.771
+283060,Norikuradake,Japan,36.106,137.554
+283069,Akandanayama,Japan,36.2,137.573
+283070,Yakedake,Japan,36.227,137.587
+283080,Midagahara,Japan,36.571,137.59
+283090,Niigata-Yakeyama,Japan,36.921,138.036
+283100,Myokosan,Japan,36.891,138.114
+283110,Asamayama,Japan,36.406,138.523
+283120,Kusatsu-Shiranesan,Japan,36.618,138.528
+283121,Shiga,Japan,36.688,138.519
+283122,Harunasan,Japan,36.4775,138.8508
+283130,Akagisan,Japan,36.56,139.193
+283131,Hiuchigatake,Japan,36.955,139.285
+283140,Nikko-Shiranesan,Japan,36.799,139.376
+283141,Nantaisan,Japan,36.765,139.4906
+283142,Omanago Group,Japan,36.8067,139.4756
+283143,Takaharayama,Japan,36.9,139.777
+283150,Nasudake,Japan,37.1247,139.9631
+283151,Numazawa,Japan,37.444,139.566
+283160,Bandaisan,Japan,37.601,140.072
+283170,Adatarayama,Japan,37.647,140.281
+283180,Azumayama,Japan,37.735,140.244
+283190,Zaozan [Zaosan],Japan,38.1439,140.4397
+283191,Hijiori,Japan,38.5992,140.1617
+283200,Naruko,Japan,38.729,140.734
+283210,Kurikomayama,Japan,38.961,140.788
+283220,Chokaisan,Japan,39.0994,140.0489
+283230,Akita-Komagatake,Japan,39.761,140.799
+283240,Iwatesan,Japan,39.853,141.001
+283250,Hachimantai,Japan,39.958,140.854
+283260,Akita-Yakeyama,Japan,39.964,140.757
+283262,Megata,Japan,39.95,139.725
+283270,Iwakisan,Japan,40.656,140.303
+283271,Towada,Japan,40.51,140.88
+283280,Hakkodasan,Japan,40.659,140.877
+283290,Osorezan,Japan,41.279,141.12
+284010,Izu-Oshima,Japan,34.724,139.394
+284011,Toshima,Japan,34.52,139.279
+284020,Niijima,Japan,34.397,139.27
+284030,Kozushima,Japan,34.219,139.153
+284040,Miyakejima,Japan,34.094,139.526
+284041,Mikurajima,Japan,33.874,139.602
+284042,Kurose Hole,Japan,33.4,139.68
+284050,Hachijojima,Japan,33.137,139.766
+284060,Aogashima,Japan,32.458,139.759
+284061,Kita-Bayonnaise,Japan,32.1,139.85
+284070,Myojinsho,Japan,31.888,139.918
+284080,Sumisujima,Japan,31.44,140.051
+284090,Izu-Torishima,Japan,30.484,140.303
+284091,Sofugan,Japan,29.794,140.342
+284093,Suiyo Seamount,Japan,28.575,140.633
+284094,Mokuyo Seamount,Japan,28.327,140.572
+284095,Doyo Seamount,Japan,27.68,140.8
+284096,Nishinoshima,Japan,27.2439,140.8797
+284097,Kaikata Seamount,Japan,26.667,140.929
+284100,Kaitoku Seamount,Japan,26.1267,141.1017
+284110,Funka Asane,Japan,25.455,141.2386
+284120,Ioto,Japan,24.7503,141.2892
+284121,Kita-Fukutokutai,Japan,24.417,141.417
+284130,Fukutoku-Oka-no-Ba,Japan,24.285,141.481
+284131,Minami-Hiyoshi,Japan,23.5,141.935
+284132,Nikko,Japan,23.078,142.326
+284133,Fukujin,United States,21.93,143.47
+284134,Kasuga 1,United States,21.765,143.71
+284135,Kasuga 2,United States,21.6,143.637
+284136,NW Eifuku,United States,21.485,144.043
+284137,Daikoku,United States,21.324,144.194
+284140,Farallon de Pajaros,United States,20.546,144.893
+284141,Ahyi,United States,20.437,145.03
+284142,Supply Reef,United States,20.13,145.1
+284143,Maug Islands,United States,20.02,145.22
+284150,Asuncion,United States,19.671,145.406
+284160,Agrigan,United States,18.77,145.67
+284170,Pagan,United States,18.13,145.8
+284180,Alamagan,United States,17.6,145.83
+284190,Guguan,United States,17.3137,145.84
+284191,Zealandia Bank,United States,16.88,145.85
+284192,Sarigan,United States,16.6991,145.7803
+284193,South Sarigan Seamount,United States,16.58,145.78
+284200,Anatahan,United States,16.35,145.67
+284201,East Diamante,United States,15.93,145.67
+284202,Ruby,United States,15.605,145.572
+284210,Esmeralda Bank,United States,14.958,145.249
+284211,NW Rota-1,United States,14.601,144.775
+284220,Forecast Seamount,United States,13.4,143.92
+284230,Seamount X,United States,13.25,144.02
+284305,Mariana Back-Arc Segment at 15.5°N,United States,15.406,144.506
+285010,Oshima-Oshima,Japan,41.51,139.367
+285011,Esan,Japan,41.805,141.166
+285020,Hokkaido-Komagatake,Japan,42.063,140.677
+285030,Toya,Japan,42.544,140.839
+285031,Niseko,Japan,42.875,140.659
+285032,Yoteizan,Japan,42.8267,140.8114
+285034,Kuttara,Japan,42.491,141.16
+285040,Shikotsu,Japan,42.688,141.38
+285041,Rishirizan,Japan,45.179,141.242
+285050,Tokachidake,Japan,43.418,142.686
+285060,Taisetsuzan,Japan,43.664,142.854
+285061,Maruyama,Japan,43.418,143.031
+285070,Akan,Japan,43.3864,144.0086
+285080,Kussharo,Japan,43.615,144.427
+285081,Mashu,Japan,43.572,144.561
+285082,Rausudake,Japan,44.076,145.122
+285083,Tenchozan,Japan,44.044,145.086
+285090,Shiretoko-Iozan,Japan,44.133,145.161
+290010,Tomariyama [Golovnin],Japan - administered by Russia,43.844,145.504
+290020,Raususan [Mendeleev],Japan - administered by Russia,43.979,145.733
+290021,Ruruidake [Smirnov],Japan - administered by Russia,44.4536,146.14
+290030,Chachadake [Tiatia],Japan - administered by Russia,44.3536,146.2531
+290040,Berutarubesan [Berutarube],Japan - administered by Russia,44.462,146.932
+290050,Etorofu-Atosanupuri [Atosanupuri],Japan - administered by Russia,44.8078,147.1306
+290060,Hitokappu Volcano Group [Bogatyr Ridge],Japan - administered by Russia,44.857,147.403
+290070,Etorofu-Yakeyama [Grozny Group],Japan - administered by Russia,45.0114,147.8722
+290072,Odamoisan [Tebenkov],Japan - administered by Russia,45.0286,147.9169
+290080,Sashiusudake [Baransky],Japan - administered by Russia,45.1036,148.0142
+290100,Moyorodake [Medvezhia],Japan - administered by Russia,45.389,148.838
+290111,Ivao Group,Russia,45.7593,149.6762
+290120,Kolokol Group,Russia,46.042,150.083
+290130,Kuril Arc at 46.3°N,Russia,46.2944,150.8526
+290150,Chirpoi,Russia,46.532,150.871
+290161,Milna,Russia,46.815,151.786
+290180,Zavaritzki Caldera,Russia,46.9178,151.9518
+290190,Prevo Peak,Russia,47.0139,152.1167
+290191,Uratman,Russia,47.12,152.25
+290200,Ketoi,Russia,47.35,152.475
+290210,Ushishur,Russia,47.5125,152.8139
+290211,Srednii,Russia,47.5861,152.893
+290220,Rasshua,Russia,47.77,153.02
+290240,Sarychev Peak,Russia,48.092,153.2
+290250,Raikoke,Russia,48.292,153.25
+290260,Chirinkotan,Russia,48.98,153.48
+290270,Ekarma,Russia,48.958,153.93
+290290,Sinarka,Russia,48.873,154.182
+290300,Kharimkotan,Russia,49.12,154.508
+290310,Tao-Rusyr Caldera,Russia,49.34,154.725
+290320,Nemo Peak,Russia,49.5641,154.8126
+290331,Shirinki,Russia,50.1973,154.9781
+290340,Fuss Peak,Russia,50.267,155.246
+290350,Karpinsky Group,Russia,50.1419,155.3847
+290360,Chikurachki,Russia,50.324,155.461
+290370,Vernadsky Ridge,Russia,50.5819,155.9867
+290380,Ebeko,Russia,50.686,156.014
+290390,Alaid,Russia,50.861,155.565
+300010,Kambalny,Russia,51.306,156.875
+300020,Koshelev,Russia,51.356,156.753
+300021,Yavinsky,Russia,51.533,156.629
+300022,Diky Greben,Russia,51.452,156.978
+300023,Kurile Lake,Russia,51.45,157.12
+300030,Iliinsky,Russia,51.498,157.203
+300040,Zheltovsky,Russia,51.577,157.328
+300050,Ksudach,Russia,51.8042,157.5292
+300052,Olkoviy-Ozernoy Volcanic Field,Russia,52.02,157.53
+300053,Khodutka,Russia,52.062,157.711
+300058,Asacha,Russia,52.355,157.827
+300059,Visokiy,Russia,52.435,157.9332
+300060,Mutnovsky,Russia,52.449,158.196
+300070,Gorely,Russia,52.5549,158.0358
+300080,Opala,Russia,52.543,157.339
+300082,Tolmachev Dol,Russia,52.63,157.58
+300083,Vilyuchinsky,Russia,52.7,158.28
+300084,Barkhatnaya Sopka,Russia,52.802,158.24
+300090,Koryaksky,Russia,53.321,158.712
+300100,Avachinsky,Russia,53.256,158.836
+300110,Dzenzursky,Russia,53.637,158.922
+300120,Zhupanovsky,Russia,53.589,159.15
+300121,Veer,Russia,53.7525,158.4478
+300122,Kostakan,Russia,53.833,158.052
+300123,Bakening,Russia,53.905,158.07
+300124,Zavaritsky,Russia,53.9065,158.3851
+300125,Akademia Nauk,Russia,53.98,159.45
+300130,Karymsky,Russia,54.049,159.443
+300140,Maly Semyachik,Russia,54.135,159.674
+300150,Bolshoi Semiachik,Russia,54.32,160.02
+300160,Taunshits,Russia,54.528,159.804
+300170,Uzon,Russia,54.4885,159.9741
+300180,Kikhpinych,Russia,54.489,160.251
+300190,Krasheninnikov,Russia,54.596,160.27
+300200,Kronotsky,Russia,54.753,160.533
+300210,Gamchen,Russia,54.974,160.703
+300220,Komarov,Russia,55.033,160.725
+300221,Vysoky,Russia,55.064,160.765
+300230,Kizimen,Russia,55.131,160.32
+300240,Tolbachik,Russia,55.832,160.326
+300241,Udina,Russia,55.758,160.527
+300242,Zimina,Russia,55.862,160.603
+300250,Bezymianny,Russia,55.972,160.595
+300251,Kamen,Russia,56.02,160.593
+300260,Klyuchevskoy,Russia,56.056,160.642
+300261,Ushkovsky,Russia,56.113,160.509
+300270,Sheveluch,Russia,56.653,161.36
+300271,Piip,Russia,55.42,167.33
+300272,Khangar,Russia,54.761,157.407
+300273,Cherpuk Group,Russia,55.55,157.47
+300280,Ichinsky,Russia,55.678,157.718
+300360,Bolshoi-Kekuknaysky,Russia,56.483,157.917
+300450,Alney-Chashakondzha,Russia,56.656,159.647
+300511,Shisheika,Russia,57.153,161.09
+300512,Terpuk,Russia,57.2,159.83
+300520,Sedanka Lava Field,Russia,57.317,160.067
+300550,Gorny Institute,Russia,57.33,160.2
+300551,Kinenin,Russia,57.35,160.97
+300552,Bliznetsy,Russia,57.35,161.37
+300560,Titila,Russia,57.406,160.108
+300590,Elovsky,Russia,57.55,160.53
+300650,Nylgimelkin,Russia,57.97,160.65
+300671,Spokoiny,Russia,58.13,160.82
+300680,Ostry,Russia,58.18,160.82
+300700,Severny,Russia,58.28,160.87
+302030,Udokan Plateau,Russia,56.28,117.77
+302060,Jombolok,Russia,52.713,99.021
+303010,Taryatu-Chulutu,Mongolia,48.133,99.95
+303015,Khoid Naiman Nuur,Mongolia,46.6459,101.7982
+304030,Ashikule Volcanic Field,China,35.742,81.646
+305010,Honggeertu,China,41.59,113.111
+305011,Arxan-Chaihe,China,47.45,120.8
+305020,Keluo Group,China,49.37,125.92
+305030,Wudalianchi,China,48.722,126.15
+305040,Jingpohu,China,44.08,128.83
+305050,Longgang Group,China,42.33,126.5
+305060,Changbaishan,China-North Korea,41.98,128.08
+306030,Ulleungdo,South Korea,37.5,130.87
+306040,Halla,South Korea,33.361,126.53
+311010,Buldir,United States,52.35,175.911
+311020,Kiska,United States,52.103,177.602
+311030,Segula,United States,52.015,178.136
+311040,Davidof,United States,51.97,178.33
+311050,Little Sitkin,United States,51.95,178.543
+311060,Semisopochnoi,United States,51.93,179.58
+311070,Gareloi,United States,51.79,-178.794
+311080,Tanaga,United States,51.885,-178.146
+311090,Takawangha,United States,51.873,-178.006
+311100,Bobrof,United States,51.91,-177.438
+311110,Kanaga,United States,51.923,-177.168
+311111,Moffett,United States,51.944,-176.747
+311120,Great Sitkin,United States,52.076,-176.13
+311130,Kasatochi,United States,52.177,-175.508
+311140,Koniuji,United States,52.22,-175.13
+311160,Atka Volcanic Complex,United States,52.331,-174.139
+311180,Seguam,United States,52.315,-172.51
+311190,Amukta,United States,52.5,-171.252
+311200,Chagulak,United States,52.5716,-171.1383
+311210,Yunaska,United States,52.6394,-170.6317
+311220,Herbert,United States,52.742,-170.111
+311230,Carlisle,United States,52.894,-170.054
+311240,Cleveland,United States,52.825,-169.944
+311241,Tana,United States,52.83,-169.77
+311250,Uliaga,United States,53.065,-169.77
+311260,Kagamil,United States,52.974,-169.72
+311270,Vsevidof,United States,53.1264,-168.6875
+311280,Recheschnoi,United States,53.157,-168.539
+311290,Okmok,United States,53.43,-168.13
+311300,Bogoslof,United States,53.93,-168.03
+311310,Makushin,United States,53.891,-166.923
+311320,Akutan,United States,54.134,-165.986
+311340,Westdahl,United States,54.516,-164.65
+311350,Fisher,United States,54.65,-164.43
+311360,Shishaldin,United States,54.756,-163.97
+311380,Roundtop,United States,54.8,-163.589
+311390,Amak,United States,55.4184,-163.1472
+312010,Frosty,United States,55.067,-162.835
+312011,Dutton,United States,55.183,-162.276
+312020,Emmons Lake Volcanic Center,United States,55.3519,-162.0445
+312030,Pavlof,United States,55.417,-161.894
+312040,Pavlof Sister,United States,55.457,-161.854
+312050,Dana,United States,55.641,-161.214
+312055,Stepovak Bay Group,United States,55.917,-160.017
+312060,Kupreanof,United States,56.011,-159.797
+312070,Veniaminof,United States,56.17,-159.38
+312080,Black Peak,United States,56.552,-158.785
+312090,Aniakchak,United States,56.88,-158.17
+312100,Yantarni,United States,57.019,-157.185
+312110,Chiginagak,United States,57.135,-156.99
+312120,Kialagvik,United States,57.203,-156.745
+312130,Ugashik-Peulik,United States,57.751,-156.368
+312131,Ukinrek Maars,United States,57.8344,-156.5203
+312132,Alaska Peninsula Arc at 155.4°W,United States,57.87,-155.411
+312140,Martin,United States,58.172,-155.361
+312150,Mageik,United States,58.195,-155.253
+312160,Trident,United States,58.236,-155.1
+312170,Katmai,United States,58.279,-154.9533
+312180,Novarupta,United States,58.2655,-155.1588
+312190,Griggs,United States,58.354,-155.092
+312200,Snowy Mountain,United States,58.336,-154.682
+312210,Denison,United States,58.418,-154.449
+312220,Steller,United States,58.4298,-154.3895
+312230,Kukak,United States,58.453,-154.355
+312250,Kaguyak,United States,58.6113,-154.0245
+312260,Fourpeaked,United States,58.77,-153.672
+312270,Douglas,United States,58.855,-153.542
+313010,Augustine,United States,59.3626,-153.435
+313020,Iliamna,United States,60.032,-153.09
+313030,Redoubt,United States,60.485,-152.742
+313040,Spurr,United States,61.299,-152.251
+313050,Hayes,United States,61.64,-152.411
+314010,St. Paul Island,United States,57.167,-170.213
+314030,Ingakslugwat Hills,United States,61.43,-164.47
+314040,St. Michael,United States,63.45,-162.12
+314060,Imuruk Lake,United States,65.517,-163.45
+315001,Buzzard Creek,United States,64.0616,-148.4327
+315020,Wrangell,United States,62.006,-144.017
+315030,Churchill,United States,61.38,-141.75
+315040,Edgecumbe,United States,57.05,-135.75
+315050,Duncan Canal,United States,56.5,-133.1
+315060,Tlevak Strait-Suemez Island,United States,55.25,-133.3
+315070,Behm Canal-Rudyerd Bay,United States,55.35,-131
+320010,Fort Selkirk,Canada,62.93,-137.38
+320020,Alligator Lake,Canada,60.42,-135.42
+320030,Atlin Volcanic Field,Canada,59.708,-133.358
+320031,Tuya Volcanic Field,Canada,59.37,-130.58
+320040,Heart Peaks,Canada,58.6,-131.97
+320050,Level Mountain,Canada,58.42,-131.35
+320060,Edziza,Canada,57.72,-130.63
+320070,Spectrum Range,Canada,57.43,-130.68
+320080,Hoodoo Mountain,Canada,56.78,-131.28
+320090,Iskut-Unuk River Cones,Canada,56.567,-130.75
+320100,Tseax River Cone,Canada,55.1109,-128.8991
+320110,Crow Lagoon,Canada,54.7,-130.23
+320120,Milbanke Sound Group,Canada,52.498,-128.723
+320140,Nazko,Canada,52.928,-123.732
+320150,Wells Gray-Clearwater,Canada,52.0306,-120.1125
+320160,Silverthrone,Canada,51.5179,-126.1133
+320170,Bridge River Cones,Canada,50.8,-123.4
+320180,Meager,Canada,50.63,-123.5
+320190,Garibaldi Lake,Canada,49.933,-123
+320200,Garibaldi,Canada,49.85,-123
+320811,Cayley Volcanic Field,Canada,50.12,-123.28
+321010,Baker,United States,48.777,-121.813
+321020,Glacier Peak,United States,48.112,-121.113
+321030,Rainier,United States,46.853,-121.76
+321040,Adams,United States,46.206,-121.49
+321050,St. Helens,United States,46.2,-122.18
+321060,West Crater,United States,45.88,-122.08
+321070,Indian Heaven,United States,45.93,-121.82
+322010,Hood,United States,45.374,-121.695
+322020,Jefferson,United States,44.674,-121.8
+322030,Blue Lake Crater,United States,44.4125,-121.7686
+322040,Sand Mountain Field,United States,44.38,-121.93
+322060,Belknap,United States,44.285,-121.8423
+322070,Three Sisters,United States,44.133,-121.767
+322090,Bachelor,United States,43.979,-121.688
+322100,Davis Lake,United States,43.57,-121.82
+322110,Newberry,United States,43.722,-121.229
+322120,Devils Garden,United States,43.512,-120.861
+322150,Cinnamon Butte,United States,43.2411,-122.1111
+322160,Crater Lake,United States,42.942,-122.107
+322170,Diamond Craters,United States,43.1,-118.75
+322190,Jordan Craters,United States,43.147,-117.46
+323010,Shasta,United States,41.409,-122.193
+323020,Medicine Lake,United States,41.611,-121.554
+323080,Lassen Volcanic Center,United States,40.492,-121.508
+323100,Clear Lake Volcanic Field,United States,38.97,-122.77
+323110,Mono Lake Volcanic Field,United States,38,-119.03
+323120,Mono-Inyo Craters,United States,37.804,-119.029
+323150,Mammoth Mountain,United States,37.631,-119.032
+323160,Ubehebe Craters,United States,37.02,-117.45
+323200,Salton Buttes,United States,33.197,-115.616
+324010,Black Butte Crater Lava Field,United States,43.185,-114.3542
+324020,Craters of the Moon,United States,43.371,-113.493
+324030,Wapi Lava Field,United States,42.8859,-113.2166
+324040,Hell's Half Acre,United States,43.492,-112.4503
+326010,Soda Lakes,United States,39.525,-118.8778
+327040,Markagunt Plateau,United States,37.58,-112.67
+327050,Black Rock Desert,United States,38.97,-112.5
+327110,Carrizozo,United States,33.78,-105.93
+327120,Zuni-Bandera,United States,34.8,-108
+327812,Red Hill-Quemado,United States,34.25,-108.83
+328010,Dotsero,United States,39.6613,-107.0355
+329010,Uinkaret Field,United States,36.38,-113.13
+329020,San Francisco Volcanic Field,United States,35.347,-111.678
+331005,West Valley Segment,Canada,48.78,-128.64
+331010,Endeavour Segment,Canada,47.95,-129.1
+331011,Cobb Segment,Canada,46.88,-129.33
+331020,CoAxial Segment,Undersea Features,46.52,-129.58
+331021,Axial Seamount,Undersea Features,45.95,-130
+331030,Cleft Segment,Undersea Features,44.83,-130.3
+331031,North Gorda Ridge Segment,United States,42.67,-126.78
+331032,Jackson Segment,United States,42.15,-127.05
+331040,Escanaba Segment,United States,40.98,-127.5
+331060,East Blanco Depression,Undersea Features,44.267,-129.879
+332000,Kamaehuakanaloa,United States,18.92,-155.27
+332010,Kilauea,United States,19.421,-155.287
+332020,Mauna Loa,United States,19.475,-155.608
+332030,Mauna Kea,United States,19.82,-155.47
+332040,Hualalai,United States,19.692,-155.87
+332060,Haleakala,United States,20.7099,-156.2537
+333010,Teahitia,France,-17.564,-148.821
+333020,Rocard,France,-17.662,-148.586
+333030,Moua Pihaa,France,-18.325,-148.525
+333040,Mehetia,France,-17.874,-148.068
+333050,Adams Seamount,United Kingdom,-25.37,-129.27
+333060,Macdonald,France,-28.98,-140.25
+334020,Northern EPR at 17°N,Mexico,16.55,-105.32
+334021,Northern EPR at 16°N,Mexico,15.83,-105.43
+334040,Northern EPR at 10.7°N,Undersea Features,10.73,-103.58
+334050,Northern EPR at 9.8°N,Undersea Features,9.83,-104.3
+334070,Galapagos Rift at 86°W,Ecuador,0.792,-86.15
+334100,Southern EPR at 8°S,Undersea Features,-8.27,-107.95
+334120,Southern EPR at 17.5°S (Segment K),Undersea Features,-17.436,-113.206
+334130,Southern EPR at 18.2°S (Segment J),Undersea Features,-18.175,-113.35
+334140,Southern EPR at 18.5°S (Segment I),Undersea Features,-18.53,-113.42
+335020,Hollister Ridge,Undersea Features,-53.998,-139.845
+335030,Udintsev Transform,Undersea Features,-56.153,-143.373
+341001,Pinacate,Mexico,31.85,-113.5
+341003,"San Luis, Isla",Mexico,29.9728,-114.4082
+341004,Jaraguay Volcanic Field,Mexico,29.33,-114.5
+341007,San Borja Volcanic Field,Mexico,28.5,-113.75
+341011,"Tortuga, Isla",Mexico,27.438,-111.881
+341012,Comondu-La Purisima,Mexico,26,-111.92
+341020,Barcena,Mexico,19.3,-110.82
+341021,Socorro,Mexico,18.78,-110.95
+341022,Durango Volcanic Field,Mexico,24.15,-104.45
+341024,Sanganguey,Mexico,21.45,-104.73
+341030,Ceboruco,Mexico,21.125,-104.508
+341031,Mascota Volcanic Field,Mexico,20.567,-104.817
+341040,Colima,Mexico,19.514,-103.62
+341060,Michoacan-Guanajuato,Mexico,19.85,-101.75
+341061,Zitacuaro-Valle de Bravo,Mexico,19.4,-100.25
+341062,Jocotitlan,Mexico,19.7383,-99.7579
+341070,"Toluca, Nevado de",Mexico,19.108,-99.758
+341080,Chichinautzin,Mexico,19.139,-99.16
+341082,Iztaccihuatl,Mexico,19.179,-98.642
+341090,Popocatepetl,Mexico,19.023,-98.622
+341091,"Malinche, La",Mexico,19.231,-98.032
+341092,Serdan-Oriental Volcanic Field,Mexico,19.27,-97.47
+341093,"Humeros, Los",Mexico,19.68,-97.45
+341095,Naolinco Volcanic Field,Mexico,19.635,-96.91
+341100,"Orizaba, Pico de",Mexico,19.03,-97.27
+341110,San Martin,Mexico,18.5615,-95.1989
+341120,"Chichon, El",Mexico,17.3602,-93.2297
+341130,Tacana,Mexico-Guatemala,15.132,-92.109
+342020,Tajumulco,Guatemala,15.043,-91.903
+342030,Santa Maria,Guatemala,14.757,-91.552
+342040,Almolonga,Guatemala,14.797,-91.519
+342060,Atitlan,Guatemala,14.583,-91.186
+342070,Toliman,Guatemala,14.612,-91.189
+342080,Acatenango,Guatemala,14.501,-90.876
+342090,Fuego,Guatemala,14.4748,-90.8806
+342100,Agua,Guatemala,14.465,-90.743
+342110,Pacaya,Guatemala,14.382,-90.601
+342111,Cuilapa-Barbarena,Guatemala,14.33,-90.4
+342120,Tecuamburro,Guatemala,14.156,-90.407
+342121,Jumaytepeque,Guatemala,14.34,-90.271
+342130,Moyuta,Guatemala,14.03,-90.1
+342170,Chingo,Guatemala-El Salvador,14.12,-89.73
+343002,"Singuil, Cerro",El Salvador,14.054,-89.631
+343010,Apaneca Range,El Salvador,13.872,-89.742
+343020,Santa Ana,El Salvador,13.853,-89.63
+343030,Izalco,El Salvador,13.813,-89.633
+343041,Coatepeque Caldera,El Salvador,13.87,-89.55
+343050,San Salvador,El Salvador,13.734,-89.294
+343060,Ilopango,El Salvador,13.672,-89.053
+343070,San Vicente,El Salvador,13.5969,-88.8375
+343072,Taburete,El Salvador,13.435,-88.532
+343080,Tecapa,El Salvador,13.494,-88.502
+343081,Usulutan,El Salvador,13.419,-88.471
+343082,"Tigre, El",El Salvador,13.47,-88.43
+343090,Chinameca,El Salvador,13.478,-88.33
+343100,San Miguel,El Salvador,13.434,-88.269
+343101,"Aramuaca, Laguna",El Salvador,13.428,-88.105
+343130,"Tigre, Isla del",Honduras,13.274,-87.639
+343140,"Zacate Grande, Isla",Honduras,13.33,-87.63
+343150,"Yojoa, Lago",Honduras,14.964,-87.983
+344010,Cosiguina,Nicaragua,12.98,-87.57
+344020,San Cristobal,Nicaragua,12.702,-87.004
+344040,Telica,Nicaragua,12.606,-86.84
+344070,"Negro, Cerro",Nicaragua,12.506,-86.702
+344080,Las Pilas-El Hoyo Complex,Nicaragua,12.4922,-86.6786
+344090,Momotombo,Nicaragua,12.423,-86.539
+344091,Apoyeque,Nicaragua,12.242,-86.342
+344092,Nejapa-Miraflores,Nicaragua,12.12,-86.32
+344100,Masaya,Nicaragua,11.9844,-86.1688
+344101,Granada,Nicaragua,11.9,-85.979
+344110,Mombacho,Nicaragua,11.826,-85.968
+344111,Zapatera,Nicaragua,11.73,-85.82
+344120,Concepcion,Nicaragua,11.538,-85.622
+345010,Orosi,Costa Rica,10.98,-85.473
+345020,Rincon de la Vieja,Costa Rica,10.8314,-85.3364
+345030,Miravalles,Costa Rica,10.748,-85.153
+345031,Tenorio,Costa Rica,10.673,-85.015
+345033,Arenal,Costa Rica,10.463,-84.703
+345034,Platanar,Costa Rica,10.3,-84.366
+345040,Poas,Costa Rica,10.2,-84.233
+345050,Barva,Costa Rica,10.135,-84.1
+345060,Irazu,Costa Rica,9.979,-83.852
+345070,Turrialba,Costa Rica,10.025,-83.767
+346010,Baru,Panama,8.808,-82.543
+351011,Romeral,Colombia,5.203,-75.363
+351012,"Bravo, Cerro",Colombia,5.091,-75.293
+351020,"Ruiz, Nevado del",Colombia,4.892,-75.324
+351021,Santa Isabel,Colombia,4.818,-75.365
+351030,"Tolima, Nevado del",Colombia,4.658,-75.33
+351040,Machin,Colombia,4.487,-75.389
+351050,"Huila, Nevado del",Colombia,2.93,-76.03
+351060,Purace,Colombia,2.3095,-76.3948
+351061,Sotara,Colombia,2.108,-76.592
+351070,Dona Juana,Colombia,1.5,-76.936
+351080,Galeras,Colombia,1.22,-77.37
+351090,Azufral,Colombia,1.08,-77.68
+351100,Cumbal,Colombia,0.95,-77.87
+351110,Chiles-Cerro Negro,Colombia-Ecuador,0.817,-77.938
+352001,Soche,Ecuador,0.552,-77.58
+352002,Chachimbiro,Ecuador,0.468,-78.287
+352003,Cuicocha,Ecuador,0.308,-78.364
+352004,Imbabura,Ecuador,0.258,-78.183
+352005,Mojanda,Ecuador,0.13,-78.27
+352006,Cayambe,Ecuador,0.029,-77.986
+352010,Reventador,Ecuador,-0.077,-77.656
+352011,Pululahua,Ecuador,0.0464,-78.49
+352020,Guagua Pichincha,Ecuador,-0.171,-78.598
+352021,Atacazo,Ecuador,-0.353,-78.617
+352022,Chacana,Ecuador,-0.375,-78.25
+352030,Antisana,Ecuador,-0.481,-78.141
+352031,Aliso,Ecuador,-0.53,-78
+352040,Sumaco,Ecuador,-0.538,-77.626
+352041,Iliniza,Ecuador,-0.662,-78.716
+352050,Cotopaxi,Ecuador,-0.677,-78.436
+352060,Quilotoa,Ecuador,-0.8592,-78.9044
+352071,Chimborazo,Ecuador,-1.469,-78.817
+352080,Tungurahua,Ecuador,-1.467,-78.442
+352081,Licto,Ecuador,-1.786,-78.614
+352090,Sangay,Ecuador,-2.005,-78.341
+353010,Fernandina,Ecuador,-0.37,-91.55
+353011,Ecuador,Ecuador,-0.02,-91.546
+353020,Wolf,Ecuador,0.02,-91.35
+353030,Darwin,Ecuador,-0.18,-91.28
+353040,Alcedo,Ecuador,-0.43,-91.12
+353050,"Negra, Sierra",Ecuador,-0.83,-91.17
+353060,"Azul, Cerro",Ecuador,-0.92,-91.408
+353070,Pinta,Ecuador,0.5858,-90.7553
+353080,Marchena,Ecuador,0.33,-90.47
+353081,Genovesa,Ecuador,0.32,-89.958
+353090,Santiago,Ecuador,-0.22,-90.77
+353091,Santa Cruz,Ecuador,-0.62,-90.33
+353120,San Cristobal,Ecuador,-0.8292,-89.4292
+354000,Quimsachata-Oroscocha,Peru,-14.131,-71.363
+354001,"Auquihuato, Cerro",Peru,-15.0726,-73.1914
+354003,Coropuna,Peru,-15.52,-72.65
+354004,Andahua-Orcopampa,Peru,-15.42,-72.33
+354005,Huambo,Peru,-15.78,-72.08
+354006,Sabancaya,Peru,-15.787,-71.857
+354010,"Misti, El",Peru,-16.2991,-71.4056
+354020,Ubinas,Peru,-16.345,-70.8972
+354030,Huaynaputina,Peru,-16.6144,-70.8542
+354031,Ticsani,Peru,-16.7586,-70.5981
+354040,Tutupaca,Peru,-17.026,-70.372
+354050,Yucamane,Peru,-17.184,-70.196
+354060,"Casiri, Nevados",Peru,-17.4852,-69.7886
+355011,Taapaca,Chile,-18.1,-69.5
+355012,Parinacota,Chile-Bolivia,-18.166,-69.142
+355020,Guallatiri,Chile,-18.42,-69.092
+355030,Isluga,Chile,-19.15,-68.83
+355032,Tata Sabaya,Bolivia,-19.13,-68.53
+355040,Irruputuncu,Chile-Bolivia,-20.73,-68.55
+355050,Olca-Paruma,Chile-Bolivia,-20.939,-68.413
+355090,Putana,Chile,-22.557,-67.853
+355091,Sairecabur,Chile-Bolivia,-22.719,-67.891
+355092,Licancabur,Chile-Bolivia,-22.83,-67.88
+355093,Guayaques,Chile-Bolivia,-22.895,-67.566
+355094,Purico Complex,Chile,-23,-67.75
+355095,Colachi,Chile,-23.236,-67.645
+355096,Acamarachi,Chile,-23.292,-67.618
+355098,Chiliques,Chile,-23.58,-67.7
+355100,Lascar,Chile,-23.37,-67.73
+355101,Cordon de Puntas Negras,Chile,-23.743,-67.534
+355102,Miniques,Chile,-23.82,-67.77
+355103,"Tujle, Cerro",Chile,-23.83,-67.95
+355104,Caichinque,Chile,-23.949,-67.74
+355105,Tilocalar,Chile,-23.97,-68.13
+355107,Pular,Chile,-24.188,-68.054
+355108,"Negrillar, La",Chile,-24.319,-68.59
+355109,Socompa,Chile-Argentina,-24.396,-68.246
+355110,Llullaillaco,Chile-Argentina,-24.72,-68.53
+355112,Corrida de Cori Volcanic Field,Chile-Argentina,-25.083,-68.367
+355120,Lastarria,Chile-Argentina,-25.168,-68.507
+355121,Cordon del Azufre,Chile-Argentina,-25.336,-68.521
+355122,"Bayo Gorbea, Cerro",Chile-Argentina,-25.414,-68.588
+355123,"Nevada, Sierra",Chile-Argentina,-26.48,-68.58
+355124,Falso Azufre,Chile-Argentina,-26.8,-68.37
+355125,"Incahuasi, Nevado de",Chile-Argentina,-27.033,-68.296
+355130,"Ojos del Salado, Nevados",Chile-Argentina,-27.109,-68.541
+355131,"Solo, El",Chile-Argentina,-27.105,-68.713
+355160,Aracar,Argentina,-24.29,-67.783
+355161,Central Andean Arc at 25.1°S,Argentina,-25.078,-68.266
+355190,"Condor, El",Argentina,-26.632,-68.361
+355200,Peinado,Argentina,-26.623,-68.116
+355210,"Blanco, Cerro",Argentina,-26.7657,-67.746
+355220,Tipas,Argentina,-27.196,-68.561
+356011,Rapa Nui,Chile,-27.114,-109.356
+357010,Tupungatito,Chile-Argentina,-33.425,-69.797
+357020,San Jose,Chile-Argentina,-33.789,-69.895
+357021,Maipo,Chile-Argentina,-34.164,-69.832
+357022,Palomo,Chile,-34.608,-70.295
+357023,"Atuel, Caldera del",Argentina,-34.592,-69.921
+357024,Risco Plateado,Argentina,-34.917,-69.981
+357030,Tinguiririca,Chile,-34.814,-70.352
+357040,Planchon-Peteroa,Chile,-35.223,-70.568
+357041,Infiernillo,Argentina,-35.123,-69.9
+357042,Calabozos,Chile,-35.558,-70.496
+357050,Descabezado Grande,Chile,-35.58,-70.75
+357060,"Azul, Cerro",Chile,-35.653,-70.761
+357061,"Maule, Laguna del",Chile,-36.058,-70.492
+357062,San Pedro-Pellado,Chile,-35.989,-70.849
+357063,"Longavi, Nevado de",Chile,-36.1959,-71.1641
+357064,"Blancas, Lomas",Chile,-36.286,-71.009
+357065,"Resago, Volcan",Chile,-36.4606,-70.9033
+357066,Payun Matru,Argentina,-36.422,-69.241
+357070,"Chillan, Nevados de",Chile,-36.868,-71.378
+357072,Tromen Volcanic Plateau,Argentina,-37.144,-70.033
+357080,Antuco,Chile,-37.406,-71.349
+357090,Copahue,Chile-Argentina,-37.856,-71.183
+357091,Callaqui,Chile,-37.9276,-71.4464
+357093,Tolhuaca,Chile,-38.31,-71.645
+357100,Lonquimay,Chile,-38.379,-71.586
+357102,"Blanca, Laguna",Argentina,-39.02,-70.37
+357110,Llaima,Chile,-38.692,-71.729
+357111,Sollipulli,Chile,-38.97,-71.52
+357112,Caburgua-Huelemolle,Chile,-39.25,-71.75
+357120,Villarrica,Chile,-39.42,-71.93
+357121,Quetrupillan,Chile,-39.496,-71.722
+357122,Lanin,Chile-Argentina,-39.637,-71.502
+357123,Huanquihue Group,Argentina,-39.887,-71.58
+357130,Mocho-Choshuenco,Chile,-39.927,-72.027
+357140,Carran-Los Venados,Chile,-40.35,-72.07
+357150,Puyehue-Cordon Caulle,Chile,-40.59,-72.117
+357153,Antillanca Volcanic Complex,Chile,-40.783,-72.15
+357160,Puntiagudo-Cordon Cenizos,Chile,-40.969,-72.264
+358010,Osorno,Chile,-41.105,-72.496
+358011,Tronador,Chile-Argentina,-41.157,-71.885
+358012,Cayutue-La Vigueria,Chile,-41.3,-72.27
+358020,Calbuco,Chile,-41.33,-72.618
+358022,Yate,Chile,-41.755,-72.396
+358023,Hornopiren,Chile,-41.874,-72.431
+358024,Apagado,Chile,-41.88,-72.58
+358025,Crater Basalt Volcanic Field,Argentina,-42.018,-70.194
+358030,Huequi,Chile,-42.377,-72.578
+358040,Michinmahuida,Chile,-42.799,-72.445
+358041,Chaiten,Chile,-42.8349,-72.6514
+358049,Yanteles,Chile,-43.469,-72.782
+358050,Corcovado,Chile,-43.189,-72.794
+358052,Melimoyu,Chile,-44.08,-72.88
+358053,Puyuhuapi,Chile,-44.3,-72.53
+358054,Mentolat,Chile,-44.6931,-73.0767
+358055,Cay,Chile,-45.059,-72.984
+358056,Maca,Chile,-45.1,-73.17
+358057,"Hudson, Cerro",Chile,-45.9,-72.97
+358060,Lautaro,Chile,-49.019,-73.504
+358062,Aguilera,Chile,-50.33,-73.75
+358063,Reclus,Chile,-50.9395,-73.5802
+358064,Meullin,Chile,-45.22,-73.05
+358070,"Burney, Monte",Chile,-52.33,-73.4
+358080,Pali-Aike Volcanic Field,Chile-Argentina,-52.082,-69.698
+358090,Fueguino,Chile,-54.97,-70.262
+360010,Saba,Netherlands,17.63,-63.23
+360020,"Quill, The",Netherlands,17.478,-62.96
+360030,Liamuiga,Saint Kitts and Nevis,17.37,-62.8
+360040,Nevis Peak,Saint Kitts and Nevis,17.15,-62.58
+360050,Soufriere Hills,United Kingdom,16.72,-62.18
+360060,Soufriere Guadeloupe,France,16.044,-61.664
+360080,"Diables, Morne aux",Dominica,15.612,-61.43
+360090,"Diablotins, Morne",Dominica,15.503,-61.397
+360100,"Trois Pitons, Morne",Dominica,15.37,-61.33
+360101,"Watt, Morne",Dominica,15.307,-61.305
+360110,"Plat Pays, Morne",Dominica,15.255,-61.341
+360120,Pelee,France,14.809,-61.166
+360140,Qualibou,Saint Lucia,13.83,-61.05
+360150,Soufriere St. Vincent,Saint Vincent and the Grenadines,13.33,-61.18
+360160,Kick 'em Jenny,Grenada,12.3,-61.64
+360170,St. Catherine,Grenada,12.15,-61.67
+370010,Snaefellsjokull,Iceland,64.8,-23.783
+370020,Helgrindur,Iceland,64.866,-23.283
+370030,Ljosufjoll,Iceland,64.9,-22.483
+371020,Reykjanes,Iceland,63.817,-22.717
+371022,Eldey,Iceland,63.733,-23
+371030,Krysuvik-Trolladyngja,Iceland,63.917,-22.067
+371032,Fagradalsfjall,Iceland,63.895,-22.258
+371040,Brennisteinsfjoll,Iceland,63.933,-21.783
+371050,Hengill,Iceland,64.083,-21.416
+371051,Hromundartindur,Iceland,64.083,-21.333
+371060,Grimsnes,Iceland,64.05,-20.883
+371070,Prestahnukur,Iceland,64.583,-20.666
+371080,Oddnyjarhnjukur-Langjokull,Iceland,64.85,-19.7
+371090,Hofsjokull,Iceland,64.833,-18.766
+372010,Vestmannaeyjar,Iceland,63.416,-20.266
+372020,Eyjafjallajokull,Iceland,63.633,-19.633
+372030,Katla,Iceland,63.633,-19.083
+372040,Tindfjallajokull,Iceland,63.783,-19.716
+372050,Torfajokull,Iceland,63.892,-19.122
+372070,Hekla,Iceland,63.983,-19.666
+373010,Grimsvotn,Iceland,64.416,-17.316
+373012,Thordarhyrna,Iceland,64.267,-17.617
+373030,Bardarbunga,Iceland,64.633,-17.516
+373040,Tungnafellsjokull,Iceland,64.75,-17.916
+373050,Kverkfjoll,Iceland,64.653,-16.647
+373060,Askja,Iceland,65.033,-16.783
+373070,Fremrinamar,Iceland,65.416,-16.666
+373080,Krafla,Iceland,65.715,-16.728
+373082,Heidarspordar,Iceland,65.583,-16.817
+373090,Theistareykir,Iceland,65.883,-16.967
+373100,Tjornes Fracture Zone,Iceland,66.309,-17.118
+374010,Oraefajokull,Iceland,64,-16.65
+374020,Esjufjoll,Iceland,64.25,-16.583
+374801,Snaefell,Iceland,64.798,-15.56
+375010,Kolbeinsey Ridge,Iceland,66.67,-18.5
+376010,Jan Mayen,Norway,71.082,-8.155
+377020,East Gakkel Ridge at 85°E,Undersea Features,85.608,85.25
+381040,Pico Fracture Zone,Undersea Features,38.75,-38.08
+382001,Flores,Portugal,39.462,-31.216
+382010,Fayal,Portugal,38.576,-28.713
+382020,Pico,Portugal,38.47,-28.4
+382030,Sao Jorge,Portugal,38.65,-28.08
+382040,Graciosa,Portugal,39.02,-27.97
+382050,Terceira,Portugal,38.73,-27.32
+382070,Don Joao de Castro Bank,Portugal,38.23,-26.63
+382080,Sete Cidades,Portugal,37.865,-25.785
+382081,Picos Fissural Volcanic System,Portugal,37.78,-25.67
+382090,Agua de Pau,Portugal,37.77,-25.47
+382100,Furnas,Portugal,37.77,-25.32
+382110,Monaco Bank,Portugal,37.6,-25.88
+382120,Madeira,Portugal,32.73,-16.97
+383010,La Palma,Spain,28.57,-17.83
+383020,Hierro,Spain,27.73,-18.03
+383030,Tenerife,Spain,28.271,-16.641
+383040,Gran Canaria,Spain,28,-15.58
+383050,Fuerteventura,Spain,28.358,-14.02
+383060,Lanzarote,Spain,29.03,-13.63
+384010,Fogo,Cabo Verde,14.95,-24.35
+384020,Brava,Cabo Verde,14.8514,-24.7041
+385030,Romanche Fracture Zone,Undersea Features,-0.433,-19.596
+385050,Ascension,United Kingdom,-7.9458,-14.3667
+385052,Walvis Ridge at 33°S,Undersea Features,-32.958,-5.22
+386010,Tristan da Cunha,United Kingdom,-37.092,-12.28
+386011,Nightingale Island,United Kingdom,-37.42,-12.48
+386020,Bouvet,Norway,-54.408,3.351
+390010,Buckle Island,Antarctica,-66.78,163.25
+390011,Young Island,Antarctica,-66.42,162.47
+390012,Sturge Island,Antarctica,-67.4,164.83
+390013,"Pleiades, The",Antarctica,-72.67,165.5
+390015,Melbourne,Antarctica,-74.35,164.7
+390016,McMurdo Province at 76.8°S,Antarctica,-76.83,163
+390017,Morning,Antarctica,-78.5,163.53
+390020,Erebus,Antarctica,-77.53,167.17
+390021,Royal Society Range,Antarctica,-78.25,163.33
+390022,Berlin,Antarctica,-76.05,-136
+390023,Andrus,Antarctica,-75.8,-132.33
+390027,Takahe,Antarctica,-76.28,-112.08
+390028,Hudson Mountains,Antarctica,-74.33,-99.42
+390030,Deception Island,Antarctica,-62.9567,-60.6367
+390031,Penguin Island,Antarctica,-62.1,-57.93
+390040,Bridgeman Island,Antarctica,-62.063,-56.713
+390041,Paulet,Antarctica,-63.579,-55.78
+390070,Southern Thule,United Kingdom,-59.442,-27.225
+390080,Bristol Island,United Kingdom,-59.017,-26.533
+390081,Montagu Island,United Kingdom,-58.445,-26.374
+390090,Saunders,United Kingdom,-57.8,-26.483
+390100,Candlemas Island,United Kingdom,-57.08,-26.67
+390110,Hodson,United Kingdom,-56.712,-27.176
+390120,Leskov Island,United Kingdom,-56.656,-28.14
+390130,Zavodovski,United Kingdom,-56.3,-27.57
+390140,Protector Seamounts,United Kingdom,-55.912,-28.167
+390829,Mount Haddington Volcanic Field,Antarctica,-64.15,-57.75
+390847,Melville,Antarctica,-62.02,-57.67

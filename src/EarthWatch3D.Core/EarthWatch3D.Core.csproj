@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Volcanoes\holocene-volcanoes.csv" LogicalName="EarthWatch3D.Core.Volcanoes.holocene-volcanoes.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="EarthWatch3D.Tests" />
   </ItemGroup>
 

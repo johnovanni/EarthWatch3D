@@ -26,7 +26,7 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
     private readonly Canvas _canvas;
     private readonly FrameworkElement _card;
     private readonly SunMoonViewModel _sm;
-    private FrameworkElement? _temperatureCard;
+    private FrameworkElement? _temperatureCard, _volcanoCard;
     private Rect _temperatureBounds = Rect.Empty;   // as last drawn around
 
     /// <param name="overlay">The canvas; the icons, arrows and labels are added to it now.</param>
@@ -65,9 +65,29 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
         }
     }
 
+    /// <summary>The Volcanoes card, which sits just above the Temperature card (as wide): the arrows keep clear of both.</summary>
+    public FrameworkElement? VolcanoCard
+    {
+        get => _volcanoCard;
+        set
+        {
+            if (_volcanoCard is not null) _volcanoCard.LayoutUpdated -= OnLayoutUpdated;
+            _volcanoCard = value;
+            if (value is not null) value.LayoutUpdated += OnLayoutUpdated;
+        }
+    }
+
+    // The lower left cards together (Rect.Empty when neither is shown).
+    private Rect LowerLeftBounds()
+    {
+        var bounds = BoundsOf(_temperatureCard);
+        bounds.Union(BoundsOf(_volcanoCard));
+        return bounds;
+    }
+
     public override void Render(Canvas overlay, Projector projector)
     {
-        _temperatureBounds = BoundsOf(_temperatureCard);
+        _temperatureBounds = LowerLeftBounds();
         var sm = _sm;
         double fraction = sm.MoonIlluminatedPercent / 100.0;
         var sun = sm.SubSolar.ToUnitVector();
@@ -88,6 +108,7 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
         _sm.PropertyChanged -= OnSunMoonChanged;
         _card.SizeChanged -= OnCardSizeChanged;
         TemperatureCard = null;
+        VolcanoCard = null;
     }
 
     private void OnSunMoonChanged(object? sender, PropertyChangedEventArgs e) => Invalidate();
@@ -96,7 +117,7 @@ public sealed class SunMoonOverlayLayer : OverlayLayer
     // The Temperature card comes and goes, and moves with the layer strip's width and the window's height.
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (BoundsOf(_temperatureCard) != _temperatureBounds) Invalidate();
+        if (LowerLeftBounds() != _temperatureBounds) Invalidate();
     }
 
     /// <summary>A card's rectangle in overlay coordinates, or Rect.Empty if it is not shown. Allocation-free.</summary>

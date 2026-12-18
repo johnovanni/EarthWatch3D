@@ -14,7 +14,7 @@ namespace EarthWatch3D.App.Diagnostics;
 /// cache and settings; <c>--display-time &lt;ISO UTC&gt;</c> starts in replay at that time;
 /// <c>--look-at &lt;lat,lon&gt;</c> turns the camera to that point once the globe is shown;
 /// <c>--layers &lt;list&gt;</c> switches the named layers on for this run only, without saving (comma list of
-/// quakes, cyclones, alerts, eonet, coastlines, plates, lightning, clouds, temperature; for example <c>--layers plates</c>; <c>boundaries</c>,
+/// quakes, cyclones, alerts, eonet, volcanoes, coastlines, plates, lightning, clouds, temperature; for example <c>--layers plates</c>; <c>boundaries</c>,
 /// the name on the layer's button, is the same as <c>coastlines</c>).
 /// <c>--climate-year &lt;year&gt;</c> turns Temperature on in its Climate view at that year (1880 up to this year), for this run only
 /// and without saving; if the record has no map for the year, the nearest year it has is shown (and logged);
@@ -34,7 +34,7 @@ public sealed record LaunchOptions(string? SnapshotPath, bool FaceSun, int Delay
     public const int DefaultDelayMs = 1500;
     /// <summary>The first year of NASA's record, and so of <c>--climate-year</c>.</summary>
     public const int FirstClimateYear = 1880;
-    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "coastlines", "plates", "lightning", "clouds", "temperature"];
+    public static readonly string[] LayerNames = ["quakes", "cyclones", "alerts", "eonet", "volcanoes", "coastlines", "plates", "lightning", "clouds", "temperature"];
 
     /// <summary>
     /// Other names a layer is known by: the coastlines layer's button reads "Boundaries" (EW-002), while the saved setting
