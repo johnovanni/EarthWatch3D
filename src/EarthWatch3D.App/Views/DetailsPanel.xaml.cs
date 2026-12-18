@@ -16,6 +16,11 @@ public partial class DetailsPanel : UserControl
         if (DataContext is SelectionViewModel { Link: { } link }) OpenInBrowser(link);
     }
 
+    private void OnMoreLinkClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is SelectionViewModel { MoreLink: { } link }) OpenInBrowser(link);
+    }
+
     /// <summary>Opens a web page in the default browser. Only http(s) links are opened.</summary>
     public static bool OpenInBrowser(Uri link)
     {

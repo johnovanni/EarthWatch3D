@@ -1,11 +1,12 @@
 using System.Text.Json.Serialization;
 using AstroCore.Earth;
 using EarthWatch3D.Core.Geo;
+using EarthWatch3D.Core.Volcanoes;
 using GlobeCore.Geo;
 
 namespace EarthWatch3D.Core.Events;
 
-public enum EventSource { Usgs, Gdacs, Nhc, Nws, Eonet }
+public enum EventSource { Usgs, Gdacs, Nhc, Nws, Eonet, Volcano }
 
 public abstract record EarthEvent(EventSource Source, string Id, DateTime TimeUtc, GeoPosition Location, string Title, Uri? Link);
 
@@ -74,3 +75,7 @@ public sealed record EonetStorm(string Id, DateTime TimeUtc, GeoPosition Locatio
 
     public override int GetHashCode() => HashCode.Combine(Id, TimeUtc, Title, ClosedUtc, ListEquality.Hash(Fixes));
 }
+
+/// <summary>One volcano on the map: from the newest weekly report, from a USGS alert, or both. Id is "vn" + the volcano number.</summary>
+public sealed record VolcanoMarker(string Id, DateTime TimeUtc, GeoPosition Location, string Title, Uri? Link,
+    int Vnum, string Country, WeeklyItem? Report, WeeklyReport? Week, UsgsAlert? Alert) : EarthEvent(EventSource.Volcano, Id, TimeUtc, Location, Title, Link);

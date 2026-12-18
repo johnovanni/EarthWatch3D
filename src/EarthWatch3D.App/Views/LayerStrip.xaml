@@ -181,6 +181,46 @@
                 </ToggleButton.ToolTip>
             </ToggleButton>
 
+            <!-- Volcanoes (spec 2026-12-17 §3): the key names the shapes, the USGS colors, both sources and the report's dates. -->
+            <ToggleButton x:Name="VolcanoesButton" Style="{StaticResource LayerButton}" Tag="▲" Content="Volcanoes"
+                          IsChecked="{Binding Layers.ShowVolcanoes}">
+                <ToggleButton.ToolTip>
+                    <StackPanel MaxWidth="420">
+                        <TextBlock Style="{StaticResource LegendTitle}" Text="Volcanoes (Smithsonian / USGS)"/>
+                        <TextBlock Text="Volcanoes in the newest weekly report:" Foreground="#C8CDD8" Margin="0,0,0,2"/>
+                        <StackPanel Style="{StaticResource Row}">
+                            <Polygon Points="1,12 7,1.6 13,12" Fill="White" Stroke="#1A1A1A" StrokeThickness="1" Margin="0,1,6,1"/>
+                            <TextBlock Text="new eruptive activity (named on the globe)"/>
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Row}">
+                            <Grid Margin="0,1,6,1">
+                                <Polygon Points="1,12 7,1.6 13,12" Fill="White" Stroke="#1A1A1A" StrokeThickness="1"/>
+                                <Polygon Points="4.6,10 7,5.8 9.4,10" Fill="#1A1A1A"/>
+                            </Grid>
+                            <TextBlock Text="continuing eruptive activity"/>
+                        </StackPanel>
+                        <!-- The ring is the aviation color code, which USGS sets apart from the alert level (WATCH / RED is possible). -->
+                        <TextBlock Text="US volcanoes with a raised alert (USGS):" Foreground="#C8CDD8" Margin="0,4,0,2" TextWrapping="Wrap"/>
+                        <TextBlock Text="Ring: the USGS aviation color code (yellow, orange or red). The alert level (Advisory, Watch, Warning) is on the card and when you point at the volcano." Margin="0,0,0,2" TextWrapping="Wrap"/>
+                        <StackPanel Style="{StaticResource Row}"><Ellipse Width="12" Height="12" Stroke="#FFD400" StrokeThickness="2.5" Margin="0,1,6,1"/><TextBlock Text="yellow"/></StackPanel>
+                        <StackPanel Style="{StaticResource Row}"><Ellipse Width="12" Height="12" Stroke="#FF8C00" StrokeThickness="2.5" Margin="0,1,6,1"/><TextBlock Text="orange"/></StackPanel>
+                        <StackPanel Style="{StaticResource Row}"><Ellipse Width="12" Height="12" Stroke="#E00000" StrokeThickness="2.5" Margin="0,1,6,1"/><TextBlock Text="red"/></StackPanel>
+                        <StackPanel Style="{StaticResource Row}"><Ellipse Width="12" Height="12" Stroke="#9AA0A6" StrokeThickness="2.5" Margin="0,1,6,1"/><TextBlock Text="gray: another code, named when you point at it"/></StackPanel>
+                        <StackPanel Style="{StaticResource Row}">
+                            <Grid Margin="0,1,6,1">
+                                <Polygon Points="1,12 7,1.6 13,12" Fill="#FF8C00" Stroke="#1A1A1A" StrokeThickness="1"/>
+                                <Polygon Points="4.6,10 7,5.8 9.4,10" Fill="#1A1A1A"/>
+                            </Grid>
+                            <TextBlock Text="outlined in the ring's color: not in the newest weekly report"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource LegendNote}" Text="{Binding Layers.VolcanoesLegend}" TextWrapping="Wrap"/>
+                        <TextBlock Style="{StaticResource LegendNote}" TextWrapping="Wrap"
+                                   Text="Sources: the Weekly Volcanic Activity Report of the Smithsonian Institution and the US Geological Survey (about one a week, for the week named above; the feed can lag the Smithsonian's website), and the USGS Volcano Hazards Program's alerts (checked every 30 minutes)."/>
+                        <TextBlock Style="{StaticResource LegendNote}" Text="Off by default. Point at a volcano for its name; click it for the week's summary." TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ToggleButton.ToolTip>
+            </ToggleButton>
+
             <ToggleButton x:Name="LightningButton" Style="{StaticResource LayerButton}" Tag="⚡" Content="Lightning"
                           IsChecked="{Binding Layers.ShowLightning}">
                 <ToggleButton.ToolTip>

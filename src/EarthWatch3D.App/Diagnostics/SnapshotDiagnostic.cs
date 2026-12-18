@@ -90,7 +90,7 @@ public static class SnapshotDiagnostic
     {
         bool On(string n) => on.Contains(n, StringComparer.OrdinalIgnoreCase);
         layers.ShowQuakes = On("quakes"); layers.ShowCyclones = On("cyclones"); layers.ShowAlerts = On("alerts");
-        layers.ShowEonet = On("eonet"); layers.ShowCoastlines = On("coastlines"); layers.ShowPlates = On("plates");
+        layers.ShowEonet = On("eonet"); layers.ShowVolcanoes = On("volcanoes"); layers.ShowCoastlines = On("coastlines"); layers.ShowPlates = On("plates");
         layers.ShowLightning = On("lightning"); layers.ShowClouds = On("clouds"); layers.ShowTemperature = On("temperature");
     }
 

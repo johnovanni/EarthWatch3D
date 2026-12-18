@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EarthWatch3D.App.Rendering;
 using EarthWatch3D.App.Services;
+using EarthWatch3D.Core.Volcanoes;
 using EarthWatch3D.Core;
 using GlobeCore.Wpf.Services;
 
@@ -141,6 +142,9 @@ public sealed partial class AboutViewModel : ObservableObject
             new("NASA GISTEMP", GistempCitation(climateDownloadedUtc, DateTime.UtcNow.Year), GistempUrl),
             new("GISTEMP uncertainty", "Lenssen, N., et al., 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys. Res. Atmos., 129(17), e2023JD040179, doi:10.1029/2023JD040179",
                 "https://doi.org/10.1029/2023JD040179"),
+            new("Smithsonian / USGS", "Weekly Volcanic Activity Report, Smithsonian Institution and US Geological Survey", "https://volcano.si.edu/reports_weekly.cfm"),
+            new("USGS Volcano Hazards", "Volcano alerts: US Geological Survey Volcano Hazards Program (public domain)", "https://www.usgs.gov/programs/VHP"),
+            new("Global Volcanism Program", VolcanoList.Bundled.Citation, "https://volcano.si.edu/"),
             new("NASA Blue Marble", "Globe imagery: NASA Earth Observatory, Blue Marble Next Generation (R. Stöckli, 2004)", "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/"),
             new("Natural Earth", "Coastlines and borders (public domain)", "https://www.naturalearthdata.com/"),
             new("Plate boundaries", "Peter Bird (2003), PB2002; GIS conversion by Hugo Ahlenius, Nordpil. ODC-By 1.0", "https://github.com/fraxen/tectonicplates"),

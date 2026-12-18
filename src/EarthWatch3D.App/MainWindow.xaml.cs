@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using EarthWatch3D.App.Controllers;
 using EarthWatch3D.App.ViewModels;
@@ -24,9 +25,14 @@ public partial class MainWindow : Window
         Scene.HoverBlockers.Add(Strip);
         Scene.HoverBlockers.Add(TemperatureCard);
         Scene.TemperatureCard = TemperatureCard;
+        Scene.HoverBlockers.Add(VolcanoCard);
+        Scene.VolcanoCard = VolcanoCard;
         Card.SizeChanged += (_, _) => PlaceDetails();
         PlaceDetails();
         Strip.SizeChanged += (_, _) => PlaceTemperatureCard();
+        TemperatureCard.SizeChanged += (_, _) => PlaceVolcanoCard();
+        // Visibility itself, not IsVisible: that stays false until the window is shown.
+        DependencyPropertyDescriptor.FromProperty(VisibilityProperty, typeof(UIElement)).AddValueChanged(TemperatureCard, (_, _) => PlaceVolcanoCard());
         PlaceTemperatureCard();
     }
 
@@ -43,6 +49,18 @@ public partial class MainWindow : Window
         Details.Margin = new Thickness(12, Card.Margin.Top + Card.ActualHeight + 8, 12, 12);
 
     // The Temperature card sits at the bottom, just right of the layer strip, which is wider while it shows its labels.
-    private void PlaceTemperatureCard() =>
+    private void PlaceTemperatureCard()
+    {
         TemperatureCard.Margin = new Thickness(Strip.Margin.Left + Strip.ActualWidth + 8, 12, 12, 12);
+        PlaceVolcanoCard();
+    }
+
+    // The Volcanoes card is in the same place and as wide; while the Temperature card shows, it sits just above it.
+    private void PlaceVolcanoCard()
+    {
+        var below = TemperatureCard.Visibility == Visibility.Visible ? TemperatureCard.ActualHeight + 8 : 0;
+        var left = TemperatureCard.Margin.Left;
+        var margin = new Thickness(left, 12, 12, 12 + below);
+        if (VolcanoCard.Margin != margin) VolcanoCard.Margin = margin;
+    }
 }
