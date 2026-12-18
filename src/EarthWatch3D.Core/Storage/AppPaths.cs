@@ -17,6 +17,8 @@ public sealed record AppPaths(AppDataRoot Data)
     public string LogsDir => Data.LogsDir;
     public string SettingsFile => Data.SettingsFile;
     public string EventsFile => Path.Combine(CacheDir, "events.json");
+    /// <summary>The volcano store: saved weekly reports and USGS alert snapshots.</summary>
+    public string VolcanoesFile => Path.Combine(CacheDir, "volcanoes.json");
     public string CloudsDir => Path.Combine(CacheDir, "clouds");
     /// <summary>Newer Natural Earth boundary sets the "Borders" feed has downloaded and validated, one folder per release tag.</summary>
     public string BoundariesDir => Path.Combine(CacheDir, "boundaries");

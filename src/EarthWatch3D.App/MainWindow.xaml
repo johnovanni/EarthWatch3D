@@ -47,6 +47,8 @@
         <views:LayerStrip x:Name="Strip" Grid.Row="0"/>
         <views:TemperatureCard x:Name="TemperatureCard" Grid.Row="0" DataContext="{Binding Temperature}"
                                Visibility="{Binding IsOn, Converter={StaticResource B2V}}"/>
+        <views:VolcanoCard x:Name="VolcanoCard" Grid.Row="0" DataContext="{Binding VolcanoCard}"
+                           Visibility="{Binding IsShown, Converter={StaticResource B2V}}"/>
         <views:DetailsPanel x:Name="Details" Grid.Row="0" DataContext="{Binding Selection}"/>
         <views:TimeBar x:Name="Bar" Grid.Row="1" DataContext="{Binding Timeline}"
                        Visibility="{Binding DataContext.Temperature.IsClimate, ElementName=Root, Converter={x:Static views:TrueToCollapsedConverter.Instance}}"/>

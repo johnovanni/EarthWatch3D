@@ -207,11 +207,30 @@ EarthWatch3D keeps only the yearly maps it computes from NASA's monthly file (th
 of the months of each year, shown as the difference from the 1951-1980 average).
 
 --------------------------------------------------------------------------------
+Volcanoes: Smithsonian Global Volcanism Program and USGS
+--------------------------------------------------------------------------------
+
+Weekly Volcanic Activity Report, Smithsonian Institution and US Geological Survey
+(https://volcano.si.edu/reports_weekly.cfm). The Smithsonian's data is free for
+personal, educational and other non-commercial use with credit; commercial use needs
+the Smithsonian's written permission.
+
+The volcano list bundled with EarthWatch3D (used for names, countries and places) is
+Smithsonian Global Volcanism Program data under those terms. It is NOT covered by the
+MIT license of EarthWatch3D's own code. Cited as:
+
+Global Volcanism Program, 2026. Volcanoes of the World (v. 5.4.1; 15 Nov 2026). Distributed by Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4
+
+Volcano alerts (alert levels and color codes): US Geological Survey Volcano Hazards
+Program (https://www.usgs.gov/programs/VHP), public domain.
+
+--------------------------------------------------------------------------------
 Live data
 --------------------------------------------------------------------------------
 
 Earthquakes: U.S. Geological Survey. Tropical cyclones: NOAA National Hurricane Center
 and GDACS (European Commission and United Nations). Weather alerts: NOAA National
-Weather Service. Severe storms: NASA EONET. Lightning: NOAA GOES Geostationary
+Weather Service. Severe storms: NASA EONET. Volcanoes: Smithsonian/USGS Weekly Volcanic Activity
+Report and USGS Volcano Hazards Program (see above). Lightning: NOAA GOES Geostationary
 Lightning Mapper. Clouds: NASA GIBS (VIIRS NOAA-21 true colour).
 Air temperature: NOAA/NCEP Global Forecast System (GFS).

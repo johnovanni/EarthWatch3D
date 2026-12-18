@@ -119,10 +119,11 @@ public class LayerWiringTests
             (nameof(EventsSceneLayer), "scene", 100),
             (nameof(LightningSceneLayer), "scene", 110),
             (nameof(SunMoonSceneLayer), "scene", 120),
+            (nameof(VolcanoOverlayLayer), "overlay", 190),
             (nameof(EventLabelsOverlayLayer), "overlay", 200),
             (nameof(SunMoonOverlayLayer), "overlay", 210),
         ], described);
-        Assert.Equal([nameof(TemperatureLayer), nameof(EventsSceneLayer), nameof(SunMoonSceneLayer)],
+        Assert.Equal([nameof(TemperatureLayer), nameof(EventsSceneLayer), nameof(SunMoonSceneLayer), nameof(VolcanoOverlayLayer)],
             host.Layers.Where(l => l is IPickable).Select(l => l.GetType().Name));
 
         // What the lines layer blends carries the same pass and order (coastlines are on by default).
@@ -368,6 +369,28 @@ public class LayerWiringTests
     });
 
     [Fact]
+    public void VolcanoesFollowTheirSwitchClimateAndTemperature() => StaAsync.Run(async () =>
+    {
+        var rig = await StartAsync();
+        var (host, vm) = (rig.Scene.Host!, rig.Vm);
+        var volcanoes = host.Layers.OfType<VolcanoOverlayLayer>().Single();
+        Assert.False(volcanoes.IsVisible);   // off by default
+        vm.Layers.ShowVolcanoes = true;
+        Assert.True(volcanoes.IsVisible);
+        vm.Temperature.IsOn = true;
+        Assert.True(volcanoes.OverTemperature);
+        OpenClimate(vm);
+        Assert.False(volcanoes.IsVisible);
+        vm.Temperature.View = TemperatureView.Now;
+        Assert.True(volcanoes.IsVisible);
+        vm.Temperature.IsOn = false;
+        Assert.False(volcanoes.OverTemperature);
+        vm.Layers.ShowVolcanoes = false;
+        Assert.False(volcanoes.IsVisible);
+        host.Dispose();
+    });
+
+    [Fact]
     public void MarksHaveADarkEdgeOnlyWhileTemperatureIsOn() => StaAsync.Run(async () =>
     {
         foreach (bool fromTheStart in new[] { false, true })
@@ -588,7 +611,8 @@ public class LayerWiringTests
     private static ClimateYear Y2025 => ClimateTestRecords.SampleYears[2];
 
     private static readonly Type[] LiveLayers =
-        [typeof(AreasImageLayer), typeof(EventsSceneLayer), typeof(LightningSceneLayer), typeof(SunMoonSceneLayer), typeof(EventLabelsOverlayLayer), typeof(SunMoonOverlayLayer)];
+        [typeof(AreasImageLayer), typeof(EventsSceneLayer), typeof(LightningSceneLayer), typeof(SunMoonSceneLayer), typeof(VolcanoOverlayLayer),
+         typeof(EventLabelsOverlayLayer), typeof(SunMoonOverlayLayer)];
 
     private static IEnumerable<string> ShownLayers(LayerHost host) => host.Layers.Where(l => l.IsVisible).Select(l => l.GetType().Name);
 

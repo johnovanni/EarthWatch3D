@@ -123,6 +123,9 @@ public static class OfflineSamples
 
         Map("https://eonet.gsfc.nasa.gov/api/v3/events", "eonet_storms.json");
 
+        Map("https://volcano.si.edu/news/WeeklyVolcanoRSS.xml", "gvp_weekly_rss.xml");
+        Map("https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes", "usgs_volcano_elevated.json");
+
         // Any GetMap gets the sample image (TIME=2026-11-10), whatever date was asked for.
         Map(GibsCloudsFeed.UrlPrefix, "gibs_viirs_noaa21_truecolor_4096.jpg");
 
